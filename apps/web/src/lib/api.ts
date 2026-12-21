@@ -189,11 +189,12 @@ export const api = {
   library: (query: {
     type?: MediaTypeFilter;
     sort?: LibrarySort;
+    games?: 'include' | 'exclude';
     cursor?: string;
     limit?: number;
   }) =>
     request<LibraryListResponse>(
-      `/api/v1/library${qs({ type: query.type, sort: query.sort, cursor: query.cursor, limit: query.limit })}`,
+      `/api/v1/library${qs({ type: query.type, sort: query.sort, games: query.games, cursor: query.cursor, limit: query.limit })}`,
       {
         schema: LibraryListResponseSchema,
       },

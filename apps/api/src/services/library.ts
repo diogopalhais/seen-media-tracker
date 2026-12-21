@@ -39,6 +39,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -758,6 +759,7 @@ export class LibraryRepository {
 
     const conditions: SQL[] = [hasActivity()];
     if (query.type !== 'all') conditions.push(eq(mediaItems.mediaType, query.type));
+    else if (query.games === 'exclude') conditions.push(ne(mediaItems.mediaType, 'game'));
 
     const order: SQL[] =
       query.sort === 'title'

@@ -52,6 +52,8 @@ export const LIBRARY_PAGE_MAX = 100;
 export const LibraryListQuerySchema = z.object({
   type: MediaTypeFilterSchema.default('all'),
   sort: LibrarySortSchema.default('recent'),
+  /** With type `all`, `exclude` omits games, for a client that groups them itself. */
+  games: z.enum(['include', 'exclude']).default('include'),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(LIBRARY_PAGE_MAX).default(LIBRARY_PAGE_DEFAULT),
 });

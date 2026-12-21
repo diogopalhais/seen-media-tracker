@@ -74,6 +74,11 @@ describe('Steam sync', () => {
     const body = await json(await sync());
     expect(body).toEqual({ games: 4, sessions: 2, linked: 2, unmatched: 1 });
 
+    // A client that groups games itself can leave them out of the mixed list.
+    const kinds = async (q: string) =>
+      (await json(await list(q))).items.map((i: { mediaType: string }) => i.mediaType);
+    expect(await kinds('')).toContain('game');
+    expect(await kinds('?games=exclude')).not.toContain('game');
     const library = await json(await list('?type=game'));
     expect(library.items.map((i: any) => i.title)).toEqual(['Hades', 'Elden Ring']);
     expect(library.items[0]).toMatchObject({ minutesPlayed: 3000, lastWatchedOn: '2026-09-20' });
