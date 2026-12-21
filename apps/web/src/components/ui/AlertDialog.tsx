@@ -32,11 +32,10 @@ export function AlertDialog({
   return (
     <RadixAlert.Root open={open} onOpenChange={onOpenChange}>
       <RadixAlert.Portal>
-        <RadixAlert.Overlay className="fade-enter absolute inset-0 z-[60] bg-overlay" />
+        <RadixAlert.Overlay className="alert-overlay absolute inset-0 z-[60] bg-overlay" />
         <RadixAlert.Content
           className={cn(
-            'absolute left-1/2 top-1/2 z-[70] w-[min(17rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[1.25rem] border border-card-border bg-bg-elevated text-center shadow-[var(--shadow)]',
-            'motion-safe:animate-[alert-in_var(--duration-screen)_var(--ease-ios)_both]',
+            'alert-panel absolute left-1/2 top-1/2 z-[70] w-[min(17rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[1.25rem] border border-card-border bg-bg-elevated text-center shadow-[var(--shadow)]',
           )}
         >
           <div className="px-2 pt-2.5 pb-2">
@@ -51,7 +50,7 @@ export function AlertDialog({
             <RadixAlert.Cancel asChild>
               <button
                 type="button"
-                className="pressable hit-target text-body text-tint border-r-[0.5px] border-separator"
+                className="pressable focus-inset hit-target text-body text-tint hover:bg-fill-secondary border-r-[0.5px] border-separator"
                 disabled={loading}
               >
                 {cancelLabel}
@@ -66,7 +65,7 @@ export function AlertDialog({
                 }}
                 disabled={loading}
                 className={cn(
-                  'pressable hit-target text-body font-semibold',
+                  'pressable focus-inset hit-target text-body font-semibold hover:bg-fill-secondary',
                   destructive ? 'text-destructive' : 'text-tint',
                 )}
               >
@@ -76,7 +75,6 @@ export function AlertDialog({
           </div>
         </RadixAlert.Content>
       </RadixAlert.Portal>
-      <style>{`@keyframes alert-in{from{opacity:0;transform:translate(-50%,-50%) scale(1.1)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}`}</style>
     </RadixAlert.Root>
   );
 }

@@ -1,9 +1,10 @@
 /**
- * Stores the season list on every series snapshot that predates the `seasons` column, so the
- * library can report progress ("3 left", "Up to date") without waiting for the lazy refresh.
+ * Refreshes every series snapshot stored before the `seasons` column or the season ratings in it, so
+ * the library can show progress ("3 left", "Up to date") and those ratings without waiting for the
+ * lazy refresh. Safe to run again: it skips the series that already have both.
  * Usage: pnpm --filter @seen/api backfill-seasons   (reads apps/api/.env)
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { loadConfig } from '../src/config.js';
 import { createPostgresDb } from '../src/db/client.js';
 import { mediaItems } from '../src/db/schema.js';
@@ -23,7 +24,15 @@ async function main(): Promise<void> {
   const queue = await pg.db
     .select({ tmdbId: mediaItems.tmdbId, title: mediaItems.title })
     .from(mediaItems)
-    .where(and(eq(mediaItems.mediaType, 'tv'), isNull(mediaItems.seasons)));
+    .where(
+      and(
+        eq(mediaItems.mediaType, 'tv'),
+        or(
+          isNull(mediaItems.seasons),
+          sql`not jsonb_path_exists(${mediaItems.seasons}, '$[*].rating')`,
+        ),
+      ),
+    );
   process.stdout.write(`Backfilling ${queue.length} series…\n`);
   let done = 0;
   let failed = 0;

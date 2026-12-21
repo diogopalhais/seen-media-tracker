@@ -8,6 +8,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ApiError, api } from '../lib/api.js';
+import { plural } from '../lib/format.js';
 import { queryKeys } from '../lib/queries.js';
 import { parseTraktFiles, type TraktParseSummary } from '../lib/trakt.js';
 import { ProgressBar } from './Progress.js';
@@ -19,8 +20,6 @@ type Phase =
   | { step: 'preview'; summary: TraktParseSummary }
   | { step: 'importing'; summary: TraktParseSummary; done: number; result: TraktImportResult }
   | { step: 'done'; summary: TraktParseSummary; result: TraktImportResult; error?: string };
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Trakt export → preview → batched import with progress → summary. Re-running is safe. */
 export function ImportTraktSheet({
@@ -43,7 +42,10 @@ export function ImportTraktSheet({
     } catch (err) {
       setPhase({
         step: 'pick',
-        error: err instanceof Error ? err.message : 'Could not read those files.',
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Couldn’t read those files. Pick the Trakt export zip, or the JSON files inside it.',
       });
     }
   };
@@ -71,7 +73,7 @@ export function ImportTraktSheet({
         result,
         error:
           err instanceof ApiError
-            ? `${err.message} — run the import again to resume; nothing is duplicated.`
+            ? `${err.message} Run the import again to resume. Nothing is duplicated.`
             : 'Import interrupted — run it again to resume.',
       });
     } finally {
@@ -100,6 +102,15 @@ export function ImportTraktSheet({
       cancelLabel={phase.step === 'done' ? 'Done' : 'Cancel'}
     >
       <div className="safe-x flex flex-col gap-3 pb-6 pt-1">
+        <p role="status" className="visually-hidden">
+          {phase.step === 'preview'
+            ? 'Ready to import'
+            : phase.step === 'importing'
+              ? 'Importing'
+              : phase.step === 'done'
+                ? 'Import complete'
+                : ''}
+        </p>
         {phase.step === 'pick' && (
           <>
             <div className="card flex flex-col gap-2 px-4 py-4 text-subheadline text-label-secondary">
@@ -120,7 +131,7 @@ export function ImportTraktSheet({
                 <li>Request the data export and download the zip when it is ready.</li>
                 <li>Pick the zip here (or the JSON files inside it).</li>
               </ol>
-              <p className="m-0 text-footnote text-label-tertiary">
+              <p className="m-0 text-footnote text-label-secondary">
                 Movie plays become watches, episode plays become ticked episodes, and your movie,
                 show and season ratings carry over. Watchlist and episode ratings are not imported
                 yet.
@@ -131,14 +142,14 @@ export function ImportTraktSheet({
               type="file"
               accept=".zip,.json,application/zip,application/json"
               multiple
-              className="visually-hidden"
+              hidden
               onChange={(e) => void onFiles(e.target.files)}
             />
             <Button
               variant="filled"
               size="large"
               block
-              className="pill"
+              shape="pill"
               icon={<FileArrowUp weight="bold" className="size-5" aria-hidden="true" />}
               onClick={() => inputRef.current?.click()}
             >
@@ -159,7 +170,7 @@ export function ImportTraktSheet({
 
         {(phase.step === 'preview' || phase.step === 'importing' || phase.step === 'done') && (
           <div className="card flex flex-col gap-3 px-4 py-4">
-            <p className="m-0 text-footnote font-semibold uppercase tracking-[0.05em] text-label-secondary">
+            <p className="m-0 text-footnote font-semibold caps text-label-secondary">
               {phase.step === 'preview'
                 ? 'Ready to import'
                 : phase.step === 'importing'
@@ -189,8 +200,8 @@ export function ImportTraktSheet({
                   {plural(phase.result.failures.length, 'title')} could not be imported
                 </summary>
                 <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
-                  {phase.result.failures.slice(0, 50).map((f) => (
-                    <li key={`${f.title}-${f.reason}`}>
+                  {phase.result.failures.map((f) => (
+                    <li key={`${f.title}-${f.reason}`} className="wrap-break-word">
                       <span className="text-label">{f.title}</span> · {f.reason}
                     </li>
                   ))}
@@ -202,13 +213,14 @@ export function ImportTraktSheet({
 
         {phase.step === 'preview' && (
           <div className="flex gap-2">
-            <Button variant="glass" size="large" className="pill" onClick={reset}>
+            <Button variant="glass" size="large" shape="pill" onClick={reset}>
               Choose again
             </Button>
             <Button
               variant="filled"
               size="large"
-              className="pill flex-1"
+              shape="pill"
+              className="flex-1"
               disabled={phase.summary.records.length === 0}
               onClick={() => void runImport(phase.summary)}
             >
@@ -221,7 +233,7 @@ export function ImportTraktSheet({
             variant="filled"
             size="large"
             block
-            className="pill"
+            shape="pill"
             icon={<CheckCircle weight="fill" className="size-5" aria-hidden="true" />}
             onClick={() => {
               reset();
@@ -264,7 +276,7 @@ function Counts({
     <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2">
       {rows.map((r) => (
         <div key={r.label} className="flex flex-col">
-          <dt className="text-caption1 text-label-tertiary">{r.label}</dt>
+          <dt className="text-caption1 text-label-secondary">{r.label}</dt>
           <dd className="display m-0 text-title3 tabular-nums text-label">{r.value}</dd>
         </div>
       ))}

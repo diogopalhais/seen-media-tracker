@@ -10,15 +10,27 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   icon?: ReactNode;
   block?: boolean;
+  /** `pill` is fully rounded, for the action rows that sit beside chips and the tab bar. */
+  shape?: 'rounded' | 'pill';
 }
 
 const variants: Record<Variant, string> = {
   filled:
-    'bg-tint text-tint-contrast font-semibold shadow-[0_6px_16px_color-mix(in_srgb,var(--tint)_30%,transparent)]',
-  tinted: 'bg-[color-mix(in_srgb,var(--tint)_12%,transparent)] text-tint font-semibold',
-  glass: 'glass text-label font-semibold shadow-none',
-  plain: 'text-tint',
-  destructive: 'text-destructive',
+    'bg-tint-fill text-tint-contrast font-semibold hover:bg-[color-mix(in_srgb,var(--tint-fill)_92%,var(--label))] shadow-[0_6px_16px_color-mix(in_srgb,var(--tint)_30%,transparent)]',
+  tinted:
+    'bg-[color-mix(in_srgb,var(--tint)_12%,transparent)] text-tint font-semibold hover:bg-[color-mix(in_srgb,var(--tint)_16%,transparent)]',
+  glass: 'glass text-label font-semibold shadow-none hover:bg-glass-strong',
+  plain: 'text-tint hover:bg-fill-secondary',
+  destructive: 'text-destructive hover:bg-fill-secondary',
+};
+
+/** Disabled buttons turn grey instead of see-through; text-only variants keep no background. */
+const disabledClass: Record<Variant, string> = {
+  filled: 'bg-fill text-label-tertiary font-semibold',
+  tinted: 'bg-fill text-label-tertiary font-semibold',
+  glass: 'bg-fill text-label-tertiary font-semibold',
+  plain: 'text-label-tertiary',
+  destructive: 'text-label-tertiary',
 };
 
 export function Button({
@@ -27,23 +39,30 @@ export function Button({
   loading = false,
   icon,
   block = false,
+  shape = 'rounded',
   className,
   children,
   disabled,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={disabled || loading}
+      // While loading the button keeps focus (native disabled would drop it to <body>) and ignores presses.
+      disabled={disabled}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
+      onClick={loading ? (e) => e.preventDefault() : onClick}
       className={cn(
-        'hit-target pressable inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-body',
-        size === 'large' && 'h-12 rounded-2xl text-headline px-5',
-        variants[variant],
+        'hit-target pressable inline-flex items-center justify-center gap-1.5 px-4 text-body [--press-scale:0.96] [&>svg]:shrink-0',
+        shape === 'pill' ? 'rounded-full' : size === 'large' ? 'rounded-2xl' : 'rounded-xl',
+        size === 'large' && 'min-h-12 py-2 text-headline px-5',
+        // An icon's ink sits inside its box, so its side needs less padding.
+        Boolean((icon || loading) && children) && (size === 'large' ? 'pl-4' : 'pl-3'),
+        disabled ? disabledClass[variant] : variants[variant],
         block && 'w-full',
-        (disabled || loading) && 'opacity-40 pointer-events-none',
         className,
       )}
       {...rest}

@@ -12,10 +12,7 @@ interface FieldShellProps {
 export function FieldShell({ label, htmlFor, error, hint, children }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-0.5 py-1.5">
-      <label
-        htmlFor={htmlFor}
-        className="text-footnote font-semibold uppercase tracking-[0.05em] text-label-secondary"
-      >
+      <label htmlFor={htmlFor} className="text-footnote font-semibold caps text-label-secondary">
         {label}
       </label>
       {children}
@@ -24,14 +21,14 @@ export function FieldShell({ label, htmlFor, error, hint, children }: FieldShell
           {error}
         </p>
       ) : (
-        hint && <p className="m-0 text-footnote text-label-tertiary">{hint}</p>
+        hint && <p className="m-0 text-footnote text-label-secondary">{hint}</p>
       )}
     </div>
   );
 }
 
 const fieldClass =
-  'min-h-[3rem] w-full rounded-xl border border-glass-border bg-fill px-3 text-body text-label placeholder:text-label-tertiary focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-tint/50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60';
+  'min-h-[3rem] w-full rounded-xl border border-label-tertiary bg-fill px-3 text-body text-label placeholder:text-label-secondary aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60';
 
 export interface DateFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
@@ -110,7 +107,7 @@ export function TextArea({
         rows={3}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(fieldClass, 'resize-y py-1.5 leading-[1.3]', className)}
+        className={cn(fieldClass, 'resize-y py-1.5', className)}
         {...rest}
       />
     </FieldShell>
@@ -134,6 +131,7 @@ export function SelectField({ id, label, value, onChange, options, error }: Sele
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
           fieldClass,
           'appearance-none pr-8 bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27 fill=%27%238e8e93%27%3E%3Cpath d=%27M6 8l4 4 4-4%27 stroke=%27%238e8e93%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E")] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat',

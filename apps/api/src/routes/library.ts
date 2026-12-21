@@ -1,4 +1,5 @@
 import {
+  type LibraryFollowingResponse,
   LibraryListQuerySchema,
   type LibraryListResponse,
   type LibraryReleasesResponse,
@@ -42,6 +43,14 @@ export function libraryRoutes(deps: LibraryDeps): Hono<AppEnv> {
     await deps.refresher.refreshStale();
     const body: LibraryReleasesResponse = {
       items: await deps.library.listReleases(latestTodayOnEarth(deps.now())),
+    };
+    return c.json(body, 200);
+  });
+
+  router.get('/library/following', deps.requireAuth, async (c) => {
+    await deps.refresher.refreshStale();
+    const body: LibraryFollowingResponse = {
+      items: await deps.library.listFollowing(latestTodayOnEarth(deps.now())),
     };
     return c.json(body, 200);
   });

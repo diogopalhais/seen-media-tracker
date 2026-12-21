@@ -1,5 +1,5 @@
 import { ArrowSquareOut, PencilSimple, Trash } from '@phosphor-icons/react';
-import { formatPlaytime, todayLocalDateString, type WatchEntry } from '@seen/shared';
+import { formatPlaytime, todayLocalDateString, type WatchEntry, watchVerb } from '@seen/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { CastRow } from '../components/CastRow.js';
@@ -14,10 +14,10 @@ import { Button } from '../components/ui/Button.js';
 import { InsetGroupedList, Row } from '../components/ui/InsetGroupedList.js';
 import { EmptyState, RatingBadge } from '../components/ui/Media.js';
 import { Screen } from '../components/ui/NavBar.js';
-import { ListSkeleton, Skeleton } from '../components/ui/Skeleton.js';
+import { HeroSkeleton } from '../components/ui/Skeleton.js';
 import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
-import { formatDate, formatRelativeDate, seasonLabel } from '../lib/format.js';
+import { formatDate, formatRelativeDate, plural, seasonLabel } from '../lib/format.js';
 import { useBack } from '../lib/nav.js';
 import { useDeleteWatchMutation, useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
@@ -34,6 +34,7 @@ export function LibraryItemScreen() {
     mode: { kind: 'create' },
   });
   const [pendingDelete, setPendingDelete] = useState<WatchEntry | null>(null);
+  const [allPlays, setAllPlays] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const detail = query.data;
@@ -62,22 +63,18 @@ export function LibraryItemScreen() {
       if (wasLast) navigate('/library', { replace: true });
     } catch (err) {
       setPendingDelete(null);
-      setDeleteError(err instanceof ApiError ? err.message : 'Could not delete this watch.');
+      setDeleteError(
+        err instanceof ApiError
+          ? err.message
+          : `Couldn’t delete this ${watchVerb(item.mediaType).noun}. Check your connection and try again.`,
+      );
     }
   };
 
   if (query.isPending) {
     return (
-      <Screen title=" " onBack={back} backLabel="Library" animate>
-        <div className="safe-x flex gap-2 py-2">
-          <Skeleton className="aspect-[2/3] w-28 rounded-card" />
-          <div className="flex flex-1 flex-col gap-1 pt-1">
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-4 w-1/3" />
-          </div>
-        </div>
-        <ListSkeleton rows={3} />
+      <Screen title=" " onBack={back} backLabel="Library" transparent animate>
+        <HeroSkeleton />
       </Screen>
     );
   }
@@ -85,10 +82,10 @@ export function LibraryItemScreen() {
   if (query.isError || !detail || !item) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (
-      <Screen title="Not Available" onBack={back} backLabel="Library" animate>
+      <Screen title="Not available" onBack={back} backLabel="Library" animate>
         <EmptyState
           icon={<Trash />}
-          title={notFound ? 'This title is no longer in your library' : "Couldn't load this title"}
+          title={notFound ? 'This title is no longer in your library' : 'Couldn’t load this title'}
           message={
             notFound
               ? 'All of its watches were removed.'
@@ -151,6 +148,7 @@ export function LibraryItemScreen() {
       {item.mediaType === 'tv' && title.data?.seasons && standing && (
         <>
           <ContinueWatchingCard
+            itemId={item.id}
             tmdbId={item.tmdbId}
             standing={standing}
             basePath={`/library/${item.id}`}
@@ -170,7 +168,7 @@ export function LibraryItemScreen() {
           className="mt-3"
           footer={`${formatPlaytime(detail.plays.reduce((n, p) => n + p.minutes, 0))} in total${detail.steam ? ` · ${formatPlaytime(detail.steam.minutesTotal)} on Steam` : ''}`}
         >
-          {detail.plays.slice(0, 10).map((play) => (
+          {(allPlays ? detail.plays : detail.plays.slice(0, 10)).map((play) => (
             <li key={play.id}>
               <div className="flex min-h-[2.75rem] items-center gap-2 px-4 py-2">
                 <time dateTime={play.playedOn} className="flex-1 text-body text-label">
@@ -179,17 +177,22 @@ export function LibraryItemScreen() {
                 <span className="text-body tabular-nums text-label-secondary">
                   {formatPlaytime(play.minutes)}
                 </span>
-                <span className="text-caption1 uppercase tracking-[0.05em] text-label-tertiary">
-                  {play.source}
-                </span>
+                <span className="text-caption1 caps text-label-secondary">{play.source}</span>
               </div>
             </li>
           ))}
           {detail.plays.length > 10 && (
             <li>
-              <p className="m-0 px-4 py-2 text-footnote text-label-secondary">
-                and {detail.plays.length - 10} more days
-              </p>
+              <button
+                type="button"
+                aria-expanded={allPlays}
+                onClick={() => setAllPlays((v) => !v)}
+                className="pressable flex min-h-[2.75rem] w-full items-center px-4 py-2 text-left text-subheadline font-medium text-tint"
+              >
+                {allPlays
+                  ? 'Show fewer days'
+                  : `Show ${plural(detail.plays.length - 10, 'more day')}`}
+              </button>
             </li>
           )}
         </InsetGroupedList>
@@ -208,10 +211,10 @@ export function LibraryItemScreen() {
                         {seasonLabel(entry.season)}
                       </span>
                     )}
-                    <RatingBadge rating={entry.rating} />
+                    <RatingBadge rating={entry.rating} showLabel={false} />
                   </span>
                   {entry.note && (
-                    <span className="whitespace-pre-wrap text-footnote text-label-secondary">
+                    <span className="whitespace-pre-wrap wrap-break-word text-footnote text-label-secondary">
                       {entry.note}
                     </span>
                   )}
@@ -294,13 +297,13 @@ export function LibraryItemScreen() {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-        title="Delete this watch?"
+        title={`Delete this ${watchVerb(item.mediaType).noun}?`}
         description={
           (detail.entries.length ?? 0) <= 1
-            ? 'This is the only watch for this title, so it will be removed from your library.'
-            : 'This watch entry will be permanently removed.'
+            ? `This is the only ${watchVerb(item.mediaType).noun} for this title, so it will be removed from your library.`
+            : `This ${watchVerb(item.mediaType).noun} will be permanently removed.`
         }
-        confirmLabel="Delete"
+        confirmLabel={`Delete ${watchVerb(item.mediaType).noun}`}
         destructive
         loading={deleteWatch.isPending}
         onConfirm={() => void confirmDelete()}

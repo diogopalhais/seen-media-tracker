@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { cn } from '../lib/cn.js';
 import { formatRuntime, formatSeasons } from '../lib/format.js';
 import { mediaKind } from '../lib/mediaKinds.js';
-import { Backdrop, Poster } from './ui/Media.js';
+import { Backdrop, Poster, RatingRing } from './ui/Media.js';
 
 export interface TitleHeroProps {
   title: string;
@@ -43,12 +43,21 @@ export function TitleHero(p: TitleHeroProps) {
   ]
     .filter(Boolean)
     .join(' · ');
-  const stats: { label: string; value: string }[] = [];
+  const stats: { label: string; value: string; ring?: number }[] = [];
   if (p.tmdbRating.average !== null)
-    stats.push({ label: 'People', value: p.tmdbRating.average.toFixed(1) });
+    stats.push({
+      label: 'People',
+      value: p.tmdbRating.average.toFixed(1),
+      ring: p.tmdbRating.average,
+    });
   if (p.tmdbRating.count > 0)
     stats.push({ label: 'Votes', value: compact.format(p.tmdbRating.count) });
-  if (p.ownerRating !== null) stats.push({ label: 'You', value: `${p.ownerRating}/${RATING_MAX}` });
+  if (p.ownerRating !== null)
+    stats.push({
+      label: 'You',
+      value: String(p.ownerRating),
+      ring: (p.ownerRating / RATING_MAX) * 10,
+    });
   const long = p.overview.length > 220;
 
   return (
@@ -58,6 +67,7 @@ export function TitleHero(p: TitleHeroProps) {
           <Poster
             src={p.posterUrl}
             alt={p.title}
+            decorative
             className="w-36 shadow-[var(--shadow-poster)] sm:w-40"
           />
           <h2 className="display m-0 mt-5 text-title1 leading-tight text-label">{p.title}</h2>
@@ -85,7 +95,7 @@ export function TitleHero(p: TitleHeroProps) {
         <div className="safe-x mt-5">
           <p
             className={cn(
-              'm-0 text-callout leading-relaxed text-label',
+              'm-0 max-w-[48ch] text-callout leading-relaxed text-label',
               !expanded && long && 'line-clamp-4',
             )}
           >
@@ -95,7 +105,7 @@ export function TitleHero(p: TitleHeroProps) {
             <button
               type="button"
               onClick={() => setExpanded((e) => !e)}
-              className="hit-target pressable -ml-1 px-1 text-subheadline font-medium text-label-secondary"
+              className="hit-target pressable -ml-1 px-1 text-subheadline font-medium text-tint"
               aria-expanded={expanded}
             >
               {expanded ? 'Show less' : 'Show more'}
@@ -108,10 +118,11 @@ export function TitleHero(p: TitleHeroProps) {
         <dl className="safe-x m-0 mt-4 flex gap-6">
           {stats.map((s) => (
             <div key={s.label} className="flex flex-col">
-              <dt className="text-caption1 font-medium uppercase tracking-[0.06em] text-label-tertiary">
-                {s.label}
-              </dt>
-              <dd className="display m-0 text-title3 tabular-nums text-label">{s.value}</dd>
+              <dt className="text-caption1 font-medium caps text-label-secondary">{s.label}</dt>
+              <dd className="display m-0 flex items-center gap-1.5 text-title3 tabular-nums text-label">
+                {s.ring !== undefined && <RatingRing value={s.ring} size={20} />}
+                {s.value}
+              </dd>
             </div>
           ))}
         </dl>

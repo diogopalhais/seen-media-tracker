@@ -25,7 +25,7 @@ export function MediaTypeChips({ value, onChange, features, className }: MediaTy
       aria-label="Show"
       orientation="horizontal"
       className={cn(
-        'no-scrollbar flex snap-x gap-2 overflow-x-auto px-margin py-1 md:px-[var(--spacing-margin-wide)]',
+        'no-scrollbar flex snap-x gap-2 overflow-x-auto px-margin py-1 [scroll-padding-inline:var(--spacing-margin)] md:px-[var(--spacing-margin-wide)] md:[scroll-padding-inline:var(--spacing-margin-wide)]',
         className,
       )}
     >
@@ -33,6 +33,7 @@ export function MediaTypeChips({ value, onChange, features, className }: MediaTy
         value="all"
         label="All"
         icon={SquaresFour}
+        selected={value === 'all'}
         selectedClass="data-[state=checked]:bg-label data-[state=checked]:text-bg"
       />
       {kinds.map((k) => (
@@ -41,6 +42,7 @@ export function MediaTypeChips({ value, onChange, features, className }: MediaTy
           value={k.type}
           label={k.short}
           icon={k.icon}
+          selected={value === k.type}
           selectedClass={k.selectedChipClass}
         />
       ))}
@@ -53,8 +55,11 @@ function Chip({
   label,
   icon: Icon,
   selectedClass,
+  selected,
 }: {
   value: MediaTypeFilter;
+  /** Outline icon by default, filled when selected, like the tab bar. */
+  selected: boolean;
   label: string;
   icon: MediaKind['icon'];
   /** Static Tailwind classes applied while checked (they must be literal for the compiler to see them). */
@@ -65,12 +70,12 @@ function Chip({
       value={value}
       data-kind={value}
       className={cn(
-        'pressable inline-flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-full border-0 px-3.5 text-subheadline font-semibold transition-colors duration-150',
-        'bg-fill text-label-secondary data-[state=checked]:shadow-[0_1px_2px_rgba(0,0,0,0.12)]',
+        'pressable relative inline-flex h-9 [--press-scale:0.96] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[""] shrink-0 snap-start items-center gap-1.5 rounded-full border border-transparent px-3.5 text-subheadline font-semibold',
+        'bg-fill text-label-secondary data-[state=checked]:shadow-[var(--shadow-card)]',
         selectedClass,
       )}
     >
-      <Icon weight="fill" className="size-4" aria-hidden="true" />
+      <Icon weight={selected ? 'fill' : 'regular'} className="size-4" aria-hidden="true" />
       {label}
     </RadioGroup.Item>
   );

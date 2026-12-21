@@ -30,7 +30,7 @@ describe('TitleDetailsList', () => {
       />,
     );
     // The relative date is locale-formatted ("in 8 days", "dentro de 8 dias", …).
-    const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(8, 'day');
+    const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(8, 'day');
     expect(container).toHaveTextContent(`Returning · Next · S3 E1 · Pilot · ${relative}`);
     expect(screen.getByText('Network')).toBeInTheDocument();
     expect(screen.getByText('HBO')).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('TitleDetailsList', () => {
         today="2026-09-10"
       />,
     );
-    const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day');
+    const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-3, 'day');
     expect(container).toHaveTextContent(`Ended · Latest · S4 E8 · ${relative}`);
   });
 

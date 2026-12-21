@@ -7,11 +7,11 @@ import { Screen } from '../components/ui/NavBar.js';
 export function NotFoundScreen() {
   const navigate = useNavigate();
   return (
-    <Screen title="Not Found">
+    <Screen title="Not found">
       <EmptyState
         icon={<Compass />}
         title="Nothing here"
-        message="That page doesn't exist in Seen."
+        message="That page doesn’t exist in Seen."
         action={
           <Button variant="tinted" onClick={() => navigate('/library', { replace: true })}>
             Go to Library

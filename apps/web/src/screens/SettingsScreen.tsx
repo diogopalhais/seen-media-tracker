@@ -46,7 +46,7 @@ export function SettingsScreen() {
     <Screen title="Settings" large>
       <InsetGroupedList
         header="Appearance"
-        footer="System follows your device's light or dark mode."
+        footer="System follows your device’s light or dark mode."
       >
         <li>
           <div className="flex min-h-[2.75rem] items-center gap-2 px-4 py-2">
@@ -89,7 +89,7 @@ export function SettingsScreen() {
                   1
                 </span>
                 Tap <ShareNetwork className="size-5 text-tint" aria-label="Share" />{' '}
-                <span className="font-medium">Share</span> in Safari's toolbar
+                <span className="font-medium">Share</span> in Safari’s toolbar
               </li>
               <li className="flex items-center gap-1">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-fill text-caption1 font-semibold">
@@ -144,7 +144,7 @@ export function SettingsScreen() {
 
       <InsetGroupedList header="Account">
         <Row
-          label="Log Out"
+          label="Log out"
           destructive
           icon={<SignOut className="size-5 text-destructive" aria-hidden="true" />}
           onPress={() => setConfirmLogout(true)}
@@ -157,8 +157,8 @@ export function SettingsScreen() {
         open={confirmLogout}
         onOpenChange={setConfirmLogout}
         title="Log out of Seen?"
-        description="You'll need your password to log back in."
-        confirmLabel="Log Out"
+        description="You’ll need your password to log back in."
+        confirmLabel="Log out"
         destructive
         loading={logout.isPending}
         onConfirm={() => void doLogout()}

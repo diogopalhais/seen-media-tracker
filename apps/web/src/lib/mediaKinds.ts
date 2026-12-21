@@ -21,7 +21,6 @@ export interface MediaKind {
   accentVar: `--kind-${MediaType}`;
   /** Tailwind classes for the accent: as text, as background, and on a selected filter chip. */
   textClass: string;
-  bgClass: string;
   selectedChipClass: string;
   emptyTitle: string;
 }
@@ -36,8 +35,8 @@ export const MEDIA_KINDS: Record<MediaType, MediaKind> = {
     done: 'Watched',
     accentVar: '--kind-movie',
     textClass: 'text-kind-movie',
-    bgClass: 'bg-kind-movie',
-    selectedChipClass: 'data-[state=checked]:bg-kind-movie data-[state=checked]:text-white',
+    selectedChipClass:
+      'data-[state=checked]:bg-kind-movie data-[state=checked]:text-(--kind-contrast)',
     emptyTitle: 'No movies yet',
   },
   tv: {
@@ -49,8 +48,8 @@ export const MEDIA_KINDS: Record<MediaType, MediaKind> = {
     done: 'Watched',
     accentVar: '--kind-tv',
     textClass: 'text-kind-tv',
-    bgClass: 'bg-kind-tv',
-    selectedChipClass: 'data-[state=checked]:bg-kind-tv data-[state=checked]:text-white',
+    selectedChipClass:
+      'data-[state=checked]:bg-kind-tv data-[state=checked]:text-(--kind-contrast)',
     emptyTitle: 'No TV series yet',
   },
   game: {
@@ -62,8 +61,8 @@ export const MEDIA_KINDS: Record<MediaType, MediaKind> = {
     done: 'Played',
     accentVar: '--kind-game',
     textClass: 'text-kind-game',
-    bgClass: 'bg-kind-game',
-    selectedChipClass: 'data-[state=checked]:bg-kind-game data-[state=checked]:text-white',
+    selectedChipClass:
+      'data-[state=checked]:bg-kind-game data-[state=checked]:text-(--kind-contrast)',
     emptyTitle: 'No games yet',
   },
 };

@@ -21,6 +21,8 @@ export const SeasonDetailsSchema = z.object({
   posterUrl: z.url().nullable(),
   episodeCount: z.number().int().min(0),
   episodes: z.array(EpisodeSchema),
+  /** People's rating of the season, null without votes. Optional: older API versions do not send it. */
+  rating: z.number().min(0).max(10).nullable().optional(),
 });
 export type SeasonDetails = z.infer<typeof SeasonDetailsSchema>;
 

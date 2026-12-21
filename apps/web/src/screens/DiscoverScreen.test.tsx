@@ -59,21 +59,21 @@ describe('DiscoverScreen', () => {
     // Under All: mixed trending, both popular rows, trending games; the empty acclaimed row is dropped.
     expect(rowTitles()).toEqual([
       'Trending this week',
-      'Popular Movies',
-      'Popular TV Series',
-      'Trending Games',
+      'Popular movies',
+      'Popular TV series',
+      'Trending games',
     ]);
     expect(screen.getByRole('img', { name: 'Series' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Movie' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'TV' }));
-    expect(rowTitles()).toEqual(['Trending TV Series', 'Popular TV Series']);
+    expect(rowTitles()).toEqual(['Trending TV series', 'Popular TV series']);
     // The poster fallback repeats the title, so count rather than expect a single match.
     expect(screen.getAllByText('Severance').length).toBeGreaterThan(0);
     expect(screen.queryAllByText('Dune')).toHaveLength(0);
 
     await user.click(screen.getByRole('radio', { name: 'Games' }));
-    expect(rowTitles()).toEqual(['Trending Games']);
+    expect(rowTitles()).toEqual(['Trending games']);
   });
 
   it('hides everything game related when games are off', async () => {
@@ -86,7 +86,7 @@ describe('DiscoverScreen', () => {
     // The chosen kind persists across visits; start this test from All.
     await userEvent.setup().click(screen.getByRole('radio', { name: 'All' }));
     expect(screen.queryByRole('radio', { name: 'Games' })).toBeNull();
-    expect(rowTitles()).toEqual(['Trending this week', 'Popular Movies', 'Popular TV Series']);
+    expect(rowTitles()).toEqual(['Trending this week', 'Popular movies', 'Popular TV series']);
     state.games = true;
   });
 });

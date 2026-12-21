@@ -26,9 +26,7 @@ export function FilterSheet({ open, onOpenChange, filters, onChange }: FilterShe
     <Sheet open={open} onOpenChange={onOpenChange} title="Sort" cancelLabel="Done">
       <div className="safe-x flex flex-col gap-5 pb-6 pt-2">
         <div className="flex flex-col gap-2">
-          <span className="text-footnote font-semibold uppercase tracking-[0.05em] text-label-secondary">
-            Sort by
-          </span>
+          <span className="text-footnote font-semibold caps text-label-secondary">Sort by</span>
           <SegmentedControl<LibrarySort>
             ariaLabel="Sort by"
             value={filters.sort}

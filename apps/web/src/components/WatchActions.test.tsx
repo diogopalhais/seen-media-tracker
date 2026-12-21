@@ -107,9 +107,7 @@ describe('WatchActions', () => {
       />,
     );
     expect(screen.getByText(/2 times/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Your rating 7 out of 10/ })).toHaveTextContent(
-      '7/10',
-    );
+    expect(screen.getByRole('button', { name: /Your rating 7 out of 10/ })).toHaveTextContent('7');
     expect(screen.queryByRole('button', { name: 'Rate' })).toBeNull();
   });
 });
@@ -181,7 +179,7 @@ describe('WatchActions for a series', () => {
         series={{ standing, basePath: '/library/i1' }}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Behind. Continue with S2 E3' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: 'Continue S2 E3, behind' })).toHaveTextContent(
       'Continue S2 E3',
     );
     expect(screen.getByTestId('watch-standing')).toHaveTextContent(
@@ -201,7 +199,7 @@ describe('WatchActions for a series', () => {
         series={{ standing, basePath: '/library/i1' }}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Behind. Continue with S2 E1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue S2 E1, behind' })).toBeInTheDocument();
     expect(screen.getByTestId('watch-standing')).toHaveTextContent(
       '5 episodes behind · 10 of 15 aired',
     );

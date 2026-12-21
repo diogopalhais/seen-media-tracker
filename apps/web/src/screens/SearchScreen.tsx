@@ -11,6 +11,7 @@ import { Screen } from '../components/ui/NavBar.js';
 import { SearchField } from '../components/ui/SearchField.js';
 import { ListSkeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
+import { plural } from '../lib/format.js';
 import { MEDIA_KINDS } from '../lib/mediaKinds.js';
 import { useGamesEnabled, useSearchQuery } from '../lib/queries.js';
 
@@ -49,6 +50,13 @@ export function SearchScreen() {
   const results = query.data?.results ?? [];
   const errorMessage =
     query.error instanceof ApiError ? query.error.message : query.error ? 'Search failed.' : null;
+  // Read out by screen readers once each search settles. Errors announce through their own banner.
+  const announcement =
+    !active || query.isFetching || errorMessage
+      ? ''
+      : results.length === 0
+        ? `No results for ${debounced.trim()}`
+        : `${plural(results.length, 'result')}`;
 
   return (
     <Screen
@@ -58,17 +66,26 @@ export function SearchScreen() {
         <SearchField
           value={text}
           onChange={setText}
-          placeholder={scope === 'all' ? 'Movies and TV series' : MEDIA_KINDS[scope].plural}
+          placeholder={
+            scope === 'all'
+              ? games
+                ? 'Movies, series and games'
+                : 'Movies and TV series'
+              : MEDIA_KINDS[scope].plural
+          }
           aria-label={`Search ${what}`}
           autoFocus={false}
         />
       }
     >
       <MediaTypeChips value={scope} onChange={setScope} features={{ games }} className="mb-1" />
+      <p role="status" className="visually-hidden">
+        {announcement}
+      </p>
       {!active ? (
         <EmptyState
           icon={<MagnifyingGlass />}
-          title={`Find something you've ${done}`}
+          title={`Find something you’ve ${done}`}
           message={`Search ${what} by title, then mark them ${done} or log a rating.`}
         />
       ) : query.isPending ? (
@@ -76,7 +93,7 @@ export function SearchScreen() {
       ) : errorMessage ? (
         <EmptyState
           icon={<SmileyMeh />}
-          title="Search isn't available right now"
+          title="Search isn’t available right now"
           message={errorMessage}
           action={
             <Button variant="tinted" onClick={() => void query.refetch()}>
@@ -97,7 +114,7 @@ export function SearchScreen() {
               Updating results…
             </Banner>
           )}
-          <ul className="reveal safe-x m-0 mt-1 list-none py-0" aria-label="Search results">
+          <ul className="safe-x m-0 mt-1 list-none py-0" aria-label="Search results">
             {results.map((r) => (
               <li key={`${r.mediaType}-${r.tmdbId}`}>
                 <Link
@@ -107,7 +124,9 @@ export function SearchScreen() {
                   <Poster
                     src={r.posterUrl}
                     alt={r.title}
-                    className="w-16 shrink-0 rounded-xl shadow-[var(--shadow-card)]"
+                    decorative
+                    radius="rounded-xl"
+                    className="w-16 shrink-0 shadow-[var(--shadow-card)]"
                   />
                   <MediaCardText
                     className="flex-1"

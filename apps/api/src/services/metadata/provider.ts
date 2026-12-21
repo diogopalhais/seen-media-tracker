@@ -90,6 +90,8 @@ export interface ProviderSeasonDetails {
   overview: string;
   airDate: string | null;
   posterPath: string | null;
+  /** Community average out of 10, null without votes. */
+  rating?: number | null;
   episodes: ProviderEpisode[];
 }
 

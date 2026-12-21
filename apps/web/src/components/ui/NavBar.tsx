@@ -1,5 +1,14 @@
 import { CaretLeft } from '@phosphor-icons/react';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useNavigationType } from 'react-router';
 import { cn } from '../../lib/cn.js';
 
 export interface ScreenProps {
@@ -18,6 +27,12 @@ export interface ScreenProps {
   animate?: boolean;
 }
 
+/** Whether the tab pane holding a screen is the visible one. Screens outside a pane count as active. */
+export const PaneActiveContext = createContext(true);
+
+/** The first screen after launch keeps focus where the browser put it; later navigations move it. */
+let launched = false;
+
 /** Circular glass icon button for navigation bars. */
 export function IconCircleButton({
   className,
@@ -25,7 +40,14 @@ export function IconCircleButton({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className={cn('icon-circle pressable hit-target', className)} {...rest}>
+    <button
+      type="button"
+      className={cn(
+        'glass pressable hit-target flex size-11 items-center justify-center rounded-full shadow-none [--press-scale:0.92] hover:bg-glass-strong',
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </button>
   );
@@ -48,7 +70,24 @@ export function Screen({
   animate,
 }: ScreenProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [collapsed, setCollapsed] = useState(!large && !transparent);
+  const active = useContext(PaneActiveContext);
+  // Back (POP) restores a screen that was already there: no slide in from the right.
+  const pushed = useNavigationType() !== 'POP';
+
+  // Name the page after the visible screen, so tabs, history and screen readers say where you are.
+  useEffect(() => {
+    if (active) document.title = title ? `${title} · Seen` : 'Seen';
+  }, [active, title]);
+
+  // After a navigation, start reading and tabbing from the new screen's heading, not the page top.
+  // Mount only: switching back to a tab restores its screen and leaves focus on the tab bar.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per screen mount by design
+  useEffect(() => {
+    if (launched && active) headingRef.current?.focus({ preventScroll: true });
+    launched = true;
+  }, []);
 
   useEffect(() => {
     if (!large && !transparent) return;
@@ -71,7 +110,7 @@ export function Screen({
   const showTitle = collapsed || (!large && !transparent);
 
   return (
-    <div className={cn('flex min-h-full flex-col', animate && 'screen-enter', className)}>
+    <div className={cn('flex min-h-full flex-col', animate && pushed && 'screen-enter', className)}>
       <header
         className={cn(
           'sticky top-0 z-30 safe-top transition-[box-shadow,background-color] duration-200',
@@ -95,8 +134,10 @@ export function Screen({
             )}
           </div>
           <h1
+            ref={headingRef}
+            tabIndex={-1}
             className={cn(
-              'm-0 truncate text-center text-headline transition-opacity duration-200',
+              'm-0 truncate text-center text-headline outline-none transition-opacity duration-200',
               showTitle ? 'opacity-100' : 'opacity-0',
             )}
           >
@@ -119,6 +160,7 @@ export function Screen({
           </p>
           {trailing && (
             <div
+              inert={collapsed}
               className={cn(
                 'flex shrink-0 items-center gap-2 transition-opacity duration-150',
                 collapsed && 'pointer-events-none opacity-0',
@@ -144,7 +186,11 @@ export function Screen({
         </div>
       )}
 
-      <div className={cn('flex-1 pb-[calc(var(--tab-bar-offset)+3.75rem+1.5rem)] md:pb-6', false)}>
+      <div
+        className={
+          'flex-1 pb-[calc(var(--tab-bar-offset)+3.75rem+1.5rem+var(--banner-space,0px))] lg:pb-[calc(1.5rem+var(--banner-space,0px))]'
+        }
+      >
         {children}
       </div>
     </div>

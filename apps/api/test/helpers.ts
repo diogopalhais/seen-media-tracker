@@ -248,6 +248,7 @@ export const SHOWS: ProviderTitleDetails[] = [
         episodeCount: 9,
         airDate: '2022-02-17',
         isSpecials: false,
+        rating: 8.4,
       },
       {
         seasonNumber: 2,

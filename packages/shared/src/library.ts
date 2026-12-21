@@ -28,6 +28,18 @@ export const LibraryProgressSchema = z.object({
   behind: z.number().int().min(0),
   exact: z.boolean(),
   nextUp: EpisodePointerSchema.nullable(),
+  /** Aired and listed episodes, and the rating, of each regular season. Optional: older API versions do not send it. */
+  seasons: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int().min(0),
+        aired: z.number().int().min(0),
+        total: z.number().int().min(0),
+        /** People's rating of the season. */
+        rating: z.number().min(0).max(10).nullable().optional(),
+      }),
+    )
+    .optional(),
 });
 export type LibraryProgress = z.infer<typeof LibraryProgressSchema>;
 
@@ -49,6 +61,9 @@ export type LibraryListQueryInput = z.input<typeof LibraryListQuerySchema>;
 export const RELEASE_NEW_WINDOW_DAYS = 30;
 export const RELEASE_UPCOMING_WINDOW_DAYS = 14;
 export const RELEASES_LIMIT = 20;
+/** A series counts as being watched when its last tick or log is at most this old. */
+export const FOLLOWING_ACTIVE_DAYS = 180;
+export const FOLLOWING_LIMIT = 20;
 
 /**
  * Why a series deserves attention: an episode aired recently that the owner has not watched, or one
@@ -96,6 +111,15 @@ export const LibraryReleasesResponseSchema = z.object({
   items: z.array(LibraryItemSummarySchema),
 });
 export type LibraryReleasesResponse = z.infer<typeof LibraryReleasesResponseSchema>;
+
+/**
+ * Followed series watched lately that have a next episode, most recent activity first. A freshly
+ * aired episode counts as activity for the order, so it lifts a series to the top.
+ */
+export const LibraryFollowingResponseSchema = z.object({
+  items: z.array(LibraryItemSummarySchema),
+});
+export type LibraryFollowingResponse = z.infer<typeof LibraryFollowingResponseSchema>;
 
 export const LibraryItemDetailSchema = z.object({
   item: MediaItemSchema,

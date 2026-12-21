@@ -1,45 +1,38 @@
-import { ImageBroken, Star, Users } from '@phosphor-icons/react';
+import { ImageBroken } from '@phosphor-icons/react';
 import { type MediaType, RATING_MAX, type TmdbRating as TmdbRatingValue } from '@seen/shared';
 import { useState } from 'react';
 import { cn } from '../../lib/cn.js';
 import { mediaKind } from '../../lib/mediaKinds.js';
 
+/**
+ * The owner's own rating (1–10): the same ring as the people's rating. A muted "You" label in front
+ * tells the two apart side by side; omit it where the context already says the rating is the owner's.
+ */
 export function RatingBadge({
   rating,
   className,
-  size = 'regular',
-  tone = 'neutral',
+  size = 'small',
+  showLabel = true,
 }: {
   rating: number | null;
   className?: string;
-  size?: 'regular' | 'large';
-  tone?: 'neutral' | 'glass';
+  size?: 'regular' | 'small';
+  showLabel?: boolean;
 }) {
   if (rating === null) return null;
   return (
     <span
       role="img"
+      aria-label={`Your rating ${rating} out of ${RATING_MAX}`}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full font-semibold tabular-nums',
-        tone === 'glass'
-          ? 'bg-black/60 text-white backdrop-blur-md [-webkit-backdrop-filter:blur(12px)]'
-          : 'border border-card-border bg-bg-grouped-secondary text-label shadow-[var(--shadow-card)]',
-        size === 'large' ? 'h-8 px-3 text-subheadline' : 'h-6 px-2 text-footnote',
+        'inline-flex items-center gap-1 tabular-nums',
+        size === 'small' ? 'text-caption1' : 'text-footnote',
         className,
       )}
-      aria-label={`Rated ${rating} out of ${RATING_MAX}`}
     >
-      <Star
-        weight="fill"
-        className={cn('text-star', size === 'large' ? 'size-4' : 'size-3')}
-        aria-hidden="true"
-      />
-      {rating}
-      <span
-        className={cn('font-normal', tone === 'glass' ? 'text-white/60' : 'text-label-tertiary')}
-      >
-        /{RATING_MAX}
-      </span>
+      {showLabel && <span className="text-label-secondary">You</span>}
+      <RatingRing value={(rating / RATING_MAX) * 10} size={size === 'small' ? 13 : 15} />
+      <span className="font-semibold text-label">{rating}</span>
     </span>
   );
 }
@@ -57,7 +50,7 @@ export function MediaTypeBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-md border border-card-border bg-bg-grouped-secondary px-1.5 py-[2px] text-caption1 font-semibold uppercase tracking-[0.06em]',
+        'inline-flex items-center gap-1 rounded-md border border-card-border bg-bg-grouped-secondary px-1.5 py-[2px] text-caption1 font-semibold caps',
         kind.textClass,
         className,
       )}
@@ -87,7 +80,7 @@ export function MediaTypeGlyph({
       aria-label={kind.label}
       data-kind={mediaType}
       className={cn(
-        'absolute bottom-2 left-2 flex size-6 items-center justify-center rounded-full bg-black/55 shadow-sm ring-1 ring-white/10 backdrop-blur-md',
+        'on-artwork absolute bottom-2 left-2 flex size-6 items-center justify-center rounded-full border border-white/10 bg-black/55 shadow-sm backdrop-blur-md',
         kind.textClass,
         className,
       )}
@@ -102,16 +95,28 @@ export interface PosterProps {
   alt: string;
   className?: string;
   sizes?: string;
+  /** Corner radius class. Nested inside a padded card, pass the card radius minus its inset. */
+  radius?: string;
+  /** Hide from assistive tech where the title is already read next to the poster (cards, hero). */
+  decorative?: boolean;
 }
 
 /** 2:3 poster with a placeholder while loading and when TMDB has no artwork (or offline). */
-export function Poster({ src, alt, className }: PosterProps) {
+export function Poster({
+  src,
+  alt,
+  className,
+  radius = 'rounded-card',
+  decorative = false,
+}: PosterProps) {
   const [failed, setFailed] = useState(false);
   const showImage = src && !failed;
   return (
     <div
+      aria-hidden={decorative || undefined}
       className={cn(
-        'relative aspect-[2/3] overflow-hidden rounded-card bg-fill ring-1 ring-black/5 dark:ring-white/5',
+        'relative aspect-[2/3] overflow-hidden bg-fill outline outline-1 -outline-offset-1 outline-(--image-outline)',
+        radius,
         className,
       )}
     >
@@ -126,12 +131,12 @@ export function Poster({ src, alt, className }: PosterProps) {
         />
       ) : (
         <div
-          className="flex h-full w-full flex-col items-center justify-center gap-0.5 p-1 text-center text-label-tertiary"
+          className="flex h-full w-full flex-col items-center justify-center gap-0.5 p-1 text-center text-label-secondary"
           role="img"
           aria-label={alt}
         >
           <ImageBroken className="size-7" aria-hidden="true" />
-          <span className="line-clamp-3 text-caption2 leading-tight">{alt}</span>
+          <span className="line-clamp-3 text-caption2 leading-[1.4]">{alt}</span>
         </div>
       )}
     </div>
@@ -236,9 +241,61 @@ const compactCount = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
+/** Score bands on the 0–10 scale, highest first. Same cut-offs Konsensus uses on its 0–100 scale. */
+const RATING_TIERS = [
+  { tier: 'excellent', min: 8.5 },
+  { tier: 'good', min: 7 },
+  { tier: 'average', min: 5.5 },
+  { tier: 'poor', min: 4 },
+  { tier: 'bad', min: 0 },
+] as const;
+
+export type RatingTier = (typeof RATING_TIERS)[number]['tier'];
+
+export function ratingTier(average: number): RatingTier {
+  return RATING_TIERS.find((t) => average >= t.min)?.tier ?? 'bad';
+}
+
 /**
- * People's rating (TMDB community average out of 10, plus votes). Quiet, monochrome and unlabelled:
- * TMDB is the only source, and its attribution lives in Settings. Never competes with the owner's star badge.
+ * Small ring that fills clockwise to the score (0–10) in the score band's colour, over a faint track
+ * of the same colour. Decorative: the caller labels the score.
+ */
+export function RatingRing({
+  value,
+  size = 16,
+  className,
+}: {
+  value: number;
+  /** Diameter in px. */
+  size?: number;
+  className?: string;
+}) {
+  const pct = Math.max(0, Math.min(100, value * 10));
+  return (
+    <svg
+      viewBox="0 0 44 44"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      data-tier={ratingTier(value)}
+      className={cn('rating-ring shrink-0', className)}
+    >
+      <circle cx="22" cy="22" r="17" pathLength={100} className="rating-ring-track" />
+      <circle
+        cx="22"
+        cy="22"
+        r="17"
+        pathLength={100}
+        strokeDasharray={`${pct} 100`}
+        className="rating-ring-fill"
+      />
+    </svg>
+  );
+}
+
+/**
+ * People's rating (TMDB community average out of 10, plus votes): a ring in the score band's colour
+ * beside the number. Unlabelled: TMDB is the only source, and its attribution lives in Settings.
  */
 export function AudienceRating({
   rating,
@@ -255,18 +312,14 @@ export function AudienceRating({
   return (
     <span
       role="img"
-      aria-label={`People's rating ${rating.average.toFixed(1)} out of 10 from ${rating.count} votes`}
+      aria-label={`People’s rating ${rating.average.toFixed(1)} out of 10${rating.count > 0 ? ` from ${rating.count} votes` : ''}`}
       className={cn(
         'inline-flex items-center gap-1 tabular-nums text-label-secondary',
         size === 'small' ? 'text-caption1' : 'text-footnote',
         className,
       )}
     >
-      <Users
-        weight="fill"
-        className={cn(size === 'small' ? 'size-3' : 'size-3.5')}
-        aria-hidden="true"
-      />
+      <RatingRing value={rating.average} size={size === 'small' ? 13 : 15} />
       <span className="font-semibold text-label">{rating.average.toFixed(1)}</span>
       {showCount && rating.count > 0 && <span>· {compactCount.format(rating.count)}</span>}
     </span>

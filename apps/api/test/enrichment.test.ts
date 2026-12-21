@@ -189,6 +189,10 @@ describe('series progress in summaries', () => {
       behind: 2,
       exact: true,
       nextUp: { seasonNumber: 2, episodeNumber: 8 },
+      seasons: [
+        { seasonNumber: 1, aired: 9, total: 9, rating: 8.4 },
+        { seasonNumber: 2, aired: 9, total: 10, rating: null },
+      ],
     });
     expect(body.items[0].muted).toBe(false);
   });
@@ -202,6 +206,65 @@ describe('series progress in summaries', () => {
   it('is null for movies', async () => {
     await logWatch(ctx, token, { mediaType: 'movie', tmdbId: 438631, watchedOn: '2026-09-01' });
     expect((await json(await list())).items[0].progress).toBeNull();
+  });
+});
+
+describe('following', () => {
+  const following = async () =>
+    (await json(await ctx.request('/api/v1/library/following', { token }))).items;
+
+  it('lists series with a next episode, most recently active first', async () => {
+    await markEpisodes(SEVERANCE, [{ seasonNumber: 1, episodeNumber: 1 }]);
+    await logWatch(ctx, token, { mediaType: 'movie', tmdbId: 438631, watchedOn: '2026-09-09' });
+    const items = await following();
+    expect(items.map((i: { tmdbId: number }) => i.tmdbId)).toEqual([SEVERANCE]);
+    expect(items[0].progress.nextUp).toEqual({ seasonNumber: 1, episodeNumber: 2 });
+  });
+
+  it('keeps a series being watched after its episodes stop being new, then lets it go', async () => {
+    await markEpisodes(SEVERANCE, [{ seasonNumber: 1, episodeNumber: 1 }]);
+    ctx.clock.current = new Date('2026-12-10T12:00:00.000Z');
+    token = await ctx.login();
+    expect((await json(await releases())).items).toEqual([]);
+    expect(await following()).toHaveLength(1);
+    ctx.clock.current = new Date('2027-06-10T12:00:00.000Z');
+    token = await ctx.login();
+    expect(await following()).toEqual([]);
+    ctx.clock.current = new Date('2026-09-10T12:00:00.000Z');
+    token = await ctx.login();
+  });
+
+  it('does not bring back a dormant series because of a new episode', async () => {
+    await logWatch(ctx, token, {
+      mediaType: 'tv',
+      tmdbId: SEVERANCE,
+      watchedOn: '2025-09-01',
+      season: 1,
+    });
+    expect((await json(await releases())).items).toHaveLength(1);
+    expect(await following()).toEqual([]);
+  });
+
+  it('leaves out series that are caught up or muted', async () => {
+    const { body } = await logWatch(ctx, token, {
+      mediaType: 'tv',
+      tmdbId: SEVERANCE,
+      watchedOn: '2026-09-01',
+      season: 1,
+    });
+    expect(await following()).toHaveLength(1);
+    await ctx.request(`/api/v1/library/${body.item.id}`, {
+      method: 'PATCH',
+      token,
+      json: { muted: true },
+    });
+    expect(await following()).toEqual([]);
+    await logWatch(ctx, token, { mediaType: 'tv', tmdbId: PROPHECY, watchedOn: '2026-09-09' });
+    expect(await following()).toEqual([]);
+  });
+
+  it('requires authentication', async () => {
+    expect((await ctx.request('/api/v1/library/following')).status).toBe(401);
   });
 });
 

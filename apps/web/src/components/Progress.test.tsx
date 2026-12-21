@@ -48,16 +48,16 @@ describe('SeasonProgressHeader', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3');
   });
 
-  it('counts only aired episodes and mentions the rest', () => {
+  it('counts only aired episodes', () => {
     render(<SeasonProgressHeader watched={5} total={5} unaired={3} />);
-    expect(screen.getByText('5 of 5 aired watched · 3 not aired yet')).toBeInTheDocument();
+    expect(screen.getByText('5 of 5 aired watched')).toBeInTheDocument();
   });
 });
 
 describe('ContinueWatchingCard', () => {
   it('is hidden until an episode is watched', () => {
     const { container } = wrap(
-      <ContinueWatchingCard tmdbId={1} standing={standing([])} basePath="/library/x" />,
+      <ContinueWatchingCard itemId="i1" tmdbId={1} standing={standing([])} basePath="/library/x" />,
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -65,6 +65,7 @@ describe('ContinueWatchingCard', () => {
   it('points at the next episode with progress over aired episodes', () => {
     wrap(
       <ContinueWatchingCard
+        itemId="i1"
         tmdbId={1}
         standing={standing([1, 2, 3, 4, 5].map((e) => w(1, e)))}
         basePath="/library/x"
@@ -78,6 +79,7 @@ describe('ContinueWatchingCard', () => {
   it('never points past the last aired episode', () => {
     wrap(
       <ContinueWatchingCard
+        itemId="i1"
         tmdbId={1}
         standing={standing([...s1, w(2, 1), w(2, 2)], { lastAired })}
         basePath="/library/x"
@@ -91,6 +93,7 @@ describe('ContinueWatchingCard', () => {
   it('is up to date, with the next air date, once every aired episode is watched', () => {
     wrap(
       <ContinueWatchingCard
+        itemId="i1"
         tmdbId={1}
         standing={standing(
           [...s1, ...[1, 2, 3, 4, 5].map((e) => w(2, e))],
@@ -108,7 +111,14 @@ describe('ContinueWatchingCard', () => {
 
   it('says all caught up when complete', () => {
     const all = [...s1, ...Array.from({ length: 8 }, (_, i) => w(2, i + 1))];
-    wrap(<ContinueWatchingCard tmdbId={1} standing={standing(all)} basePath="/library/x" />);
+    wrap(
+      <ContinueWatchingCard
+        itemId="i1"
+        tmdbId={1}
+        standing={standing(all)}
+        basePath="/library/x"
+      />,
+    );
     expect(screen.getByText('All caught up')).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '18');
   });

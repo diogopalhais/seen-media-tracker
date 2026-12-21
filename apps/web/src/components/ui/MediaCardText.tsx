@@ -17,7 +17,8 @@ export interface MediaCardTextProps {
 
 /**
  * The one text recipe under posters and beside thumbnails: title (body, semibold), a meta line, and a
- * separate ratings line with people's rating first and the owner's star second.
+ * separate ratings line with people's rating first and the owner's
+ * rating second, both as score rings.
  */
 export function MediaCardText({
   title,
@@ -34,6 +35,7 @@ export function MediaCardText({
   return (
     <div className={cn('flex min-w-0 flex-col', className)}>
       <span
+        title={title}
         className={cn(
           'text-body font-semibold leading-snug text-label',
           titleLines === 1 ? 'line-clamp-1' : 'line-clamp-2',

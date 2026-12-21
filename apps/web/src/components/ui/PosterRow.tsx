@@ -1,3 +1,4 @@
+import { BlossomCarousel } from '@blossom-carousel/react';
 import { CheckCircle } from '@phosphor-icons/react';
 import type { SearchResult } from '@seen/shared';
 import { Link } from 'react-router';
@@ -16,7 +17,7 @@ export interface PosterRowProps {
   basePath?: string;
 }
 
-/** Shelf header: bold title and a muted one-line subtitle. Plain text, not a link. */
+/** Shelf header: bold title and an optional muted one-line subtitle. Plain text, not a link. */
 export function ShelfHeader({ title, subtitle }: { title: string; subtitle?: string | undefined }) {
   return (
     <div className="safe-x mb-3 flex flex-col">
@@ -38,7 +39,10 @@ export function PosterRow({
   return (
     <section className="mt-6" aria-label={title}>
       <ShelfHeader title={title} subtitle={subtitle} />
-      <ul className="no-scrollbar m-0 flex snap-x snap-mandatory gap-3 overflow-x-auto px-margin py-0 [scroll-padding-inline:1rem] md:px-[var(--spacing-margin-wide)]">
+      <BlossomCarousel
+        as="ul"
+        className="no-scrollbar -my-2 mx-0 flex snap-x snap-mandatory gap-3 overflow-x-auto px-margin py-2 [scroll-padding-inline:var(--spacing-margin)] md:px-[var(--spacing-margin-wide)] md:[scroll-padding-inline:var(--spacing-margin-wide)]"
+      >
         {loading || !items
           ? Array.from({ length: 6 }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder list
@@ -59,11 +63,12 @@ export function PosterRow({
                     <Poster
                       src={r.posterUrl}
                       alt={r.title}
+                      decorative
                       className="shadow-[var(--shadow-poster)]"
                     />
                     {r.inLibrary && (
                       <span
-                        className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-success backdrop-blur-md"
+                        className="on-artwork absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-success backdrop-blur-md"
                         role="img"
                         aria-label="Seen"
                       >
@@ -77,7 +82,10 @@ export function PosterRow({
                     titleLines={2}
                     meta={
                       r.overview ? (
-                        <span className="line-clamp-2">{r.overview}</span>
+                        // The overview stays visible but out of the link name, which would otherwise read the whole synopsis.
+                        <span className="line-clamp-2" aria-hidden="true">
+                          {r.overview}
+                        </span>
                       ) : (
                         r.releaseYear
                       )
@@ -88,7 +96,7 @@ export function PosterRow({
                 </Link>
               </li>
             ))}
-      </ul>
+      </BlossomCarousel>
     </section>
   );
 }

@@ -26,7 +26,12 @@ export function LoginScreen() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!password || pending) return;
+    if (pending) return;
+    if (!password) {
+      setError('Enter your password.');
+      inputRef.current?.focus();
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -38,9 +43,9 @@ export function LoginScreen() {
         if (err.code === 'invalid_credentials') setError('That password is not correct.');
         else if (err.code === 'rate_limited')
           setError('Too many attempts. Please wait a few minutes and try again.');
-        else if (err.isOffline) setError("You're offline. Connect to the internet to log in.");
+        else if (err.isOffline) setError('You’re offline. Connect to the internet to log in.');
         else setError(err.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError('Couldn’t log in. Try again in a moment.');
       // Keep the typed value and focus so the owner can correct a typo quickly.
       requestAnimationFrame(() => inputRef.current?.focus());
     } finally {
@@ -69,7 +74,7 @@ export function LoginScreen() {
           />
           <h1 className="display m-0 text-large-title">Seen</h1>
           <p className="m-0 text-center text-subheadline text-label-secondary">
-            Your movies and TV series, remembered.
+            Your movies, series and games, remembered.
           </p>
         </div>
 
@@ -83,7 +88,10 @@ export function LoginScreen() {
         )}
 
         <div className="flex flex-col gap-0.5">
-          <label htmlFor="password" className="visually-hidden">
+          <label
+            htmlFor="password"
+            className="px-5 pb-1 text-footnote font-medium text-label-secondary"
+          >
             Password
           </label>
           <input
@@ -96,12 +104,11 @@ export function LoginScreen() {
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'password-error' : undefined}
-            className="h-12 w-full rounded-full border border-card-border bg-bg-grouped-secondary px-5 text-body text-label shadow-[var(--shadow-card)] placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-tint/50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60"
+            className="h-12 w-full rounded-full border border-label-tertiary bg-bg-grouped-secondary px-5 text-body text-label shadow-[var(--shadow-card)] aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60"
           />
           {error && (
             <p id="password-error" role="alert" className="m-0 px-1 text-footnote text-destructive">
@@ -110,15 +117,8 @@ export function LoginScreen() {
           )}
         </div>
 
-        <Button
-          type="submit"
-          variant="filled"
-          size="large"
-          block
-          loading={pending}
-          disabled={!password}
-        >
-          Log In
+        <Button type="submit" variant="filled" size="large" shape="pill" block loading={pending}>
+          Log in
         </Button>
       </form>
     </main>

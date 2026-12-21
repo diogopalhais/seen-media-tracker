@@ -3,6 +3,7 @@ import {
   formatEpisode,
   formatPlaytime,
   type LibraryItemDetail,
+  RATING_MAX,
   todayLocalDateString,
   type WatchMutationResponse,
   watchVerb,
@@ -12,11 +13,18 @@ import { useNavigate } from 'react-router';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { formatDate } from '../lib/format.js';
-import { useLogWatchMutation, useUpdateWatchMutation } from '../lib/queries.js';
+import {
+  useDeleteWatchMutation,
+  useLogWatchMutation,
+  useUpdateWatchMutation,
+} from '../lib/queries.js';
 import type { SeriesStanding } from '../lib/seriesProgress.js';
+import { toast } from '../lib/toast.js';
+import { episodePath } from '../lib/trackEpisodes.js';
 import { LogWatchSheet, type WatchTarget } from '../screens/LogWatchSheet.js';
 import { standingText } from './Progress.js';
 import { Button } from './ui/Button.js';
+import { RatingRing } from './ui/Media.js';
 import { RatingPicker } from './ui/RatingPicker.js';
 
 export interface WatchActionsProps {
@@ -48,6 +56,7 @@ export function WatchActions({
 }: WatchActionsProps) {
   const logWatch = useLogWatchMutation();
   const updateWatch = useUpdateWatchMutation();
+  const deleteWatch = useDeleteWatchMutation();
   const navigate = useNavigate();
   const [logOpen, setLogOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
@@ -80,6 +89,13 @@ export function WatchActions({
         note: null,
         ...(target.mediaType === 'tv' ? { season: null } : {}),
       });
+      toast({
+        message: `${target.title} marked ${verb.past.toLowerCase()}`,
+        action: {
+          label: 'Undo',
+          onPress: () => deleteWatch.mutate({ id: res.entry.id, item: res.item }, {}),
+        },
+      });
       onCreated?.(res);
     } catch {
       // Error surfaced below.
@@ -101,16 +117,16 @@ export function WatchActions({
     }
   };
 
-  const error = logWatch.error ?? updateWatch.error;
+  const error = logWatch.error ?? updateWatch.error ?? deleteWatch.error;
   const errorMessage =
     error instanceof ApiError
       ? error.isOffline
-        ? "You're offline. Nothing was saved."
+        ? 'You’re offline. Nothing was saved. Try again when you’re back online.'
         : error.message
       : error
-        ? 'Could not save. Please try again.'
+        ? 'Couldn’t save. Try again in a moment.'
         : null;
-  const ratedLabel = detail?.rating != null ? `${detail.rating}/10` : null;
+  const ratedLabel = detail?.rating != null ? String(detail.rating) : null;
 
   return (
     <section className="flex w-full flex-col items-center gap-2" aria-label={`${verb.past} status`}>
@@ -120,7 +136,8 @@ export function WatchActions({
             <Button
               variant="filled"
               size="large"
-              className="pill flex-1"
+              shape="pill"
+              className="flex-1"
               loading={logWatch.isPending || loading}
               icon={<CheckCircle weight="bold" className="size-5" aria-hidden="true" />}
               onClick={() => void markWatched()}
@@ -130,7 +147,7 @@ export function WatchActions({
             <Button
               variant="glass"
               size="large"
-              className="pill"
+              shape="pill"
               aria-label="Log with details"
               icon={<Plus weight="bold" className="size-5" aria-hidden="true" />}
               onClick={() => setLogOpen(true)}
@@ -144,13 +161,20 @@ export function WatchActions({
               <Button
                 variant="filled"
                 size="large"
-                className="pill flex-1"
+                shape="pill"
+                className="flex-1"
                 icon={<PlayCircle weight="fill" className="size-5" aria-hidden="true" />}
-                onClick={() => navigate(`${series.basePath}/season/${continueSeason}`)}
+                onClick={() =>
+                  navigate(
+                    nextUp
+                      ? episodePath(series.basePath, nextUp)
+                      : `${series.basePath}/season/${continueSeason}`,
+                  )
+                }
                 aria-label={
                   nextUp
-                    ? `Behind. Continue with ${formatEpisode(nextUp)}`
-                    : `Behind. Continue with season ${continueSeason}`
+                    ? `Continue ${formatEpisode(nextUp)}, behind`
+                    : `Continue season ${continueSeason}, behind`
                 }
                 data-status="behind"
               >
@@ -160,7 +184,8 @@ export function WatchActions({
               <Button
                 variant="filled"
                 size="large"
-                className="pill flex-1"
+                shape="pill"
+                className="flex-1"
                 icon={<Clock weight="fill" className="size-5" aria-hidden="true" />}
                 onClick={() => setLogOpen(true)}
                 aria-label="Up to date. Log a watch"
@@ -172,7 +197,8 @@ export function WatchActions({
               <Button
                 variant="filled"
                 size="large"
-                className="pill flex-1"
+                shape="pill"
+                className="flex-1"
                 icon={<CheckCircle weight="fill" className="size-5" aria-hidden="true" />}
                 onClick={() => setLogOpen(true)}
                 aria-label={`${verb.past}. Log another ${verb.noun}`}
@@ -185,19 +211,22 @@ export function WatchActions({
               <Button
                 variant="glass"
                 size="large"
-                className={cn('pill', rateOpen && 'ring-2 ring-tint/40')}
+                shape="pill"
+                className={cn(rateOpen && 'ring-2 ring-tint/40')}
                 icon={
-                  <Star
-                    weight="fill"
-                    className={cn('size-5', ratedLabel && 'text-star')}
-                    aria-hidden="true"
-                  />
+                  detail?.rating != null ? (
+                    <RatingRing value={(detail.rating / RATING_MAX) * 10} size={18} />
+                  ) : (
+                    <Star weight="bold" className="size-5" aria-hidden="true" />
+                  )
                 }
                 onClick={() => setRateOpen((o) => !o)}
                 aria-expanded={rateOpen}
                 aria-controls="inline-rating"
                 aria-label={
-                  ratedLabel ? `Your rating ${detail?.rating} out of 10. Change rating` : 'Rate'
+                  ratedLabel
+                    ? `Your rating ${detail?.rating} out of ${RATING_MAX}. Change rating`
+                    : 'Rate'
                 }
               >
                 {ratedLabel ?? 'Rate'}
@@ -206,7 +235,7 @@ export function WatchActions({
               <Button
                 variant="glass"
                 size="large"
-                className="pill"
+                shape="pill"
                 aria-label="Log with details"
                 icon={<Plus weight="bold" className="size-5" aria-hidden="true" />}
                 onClick={() => setLogOpen(true)}
@@ -220,7 +249,7 @@ export function WatchActions({
 
       {watched && entries.length > 0 && (
         <div id="inline-rating" className="disclosure w-full max-w-md" data-open={rateOpen}>
-          <div>
+          <div inert={!rateOpen}>
             <div className="glass mt-1 flex flex-col items-center gap-1 rounded-[1.25rem] px-3 py-3 shadow-none">
               <RatingPicker
                 compact
@@ -229,7 +258,7 @@ export function WatchActions({
                 onChange={(v) => void rate(v)}
                 disabled={updateWatch.isPending}
               />
-              <span className="text-caption1 text-label-tertiary" aria-live="polite">
+              <span className="text-caption1 text-label-secondary" aria-live="polite">
                 {updateWatch.isPending ? 'Saving…' : savedFlash ? 'Saved' : 'Tap a number to rate'}
               </span>
             </div>
@@ -248,11 +277,11 @@ export function WatchActions({
               : plays[0]
                 ? `${verb.past} ${formatDate(plays[0].playedOn)} · ${formatPlaytime(plays.reduce((n, p) => n + p.minutes, 0))} on Steam`
                 : verb.past}
-          <span className="text-label-tertiary"> · </span>
+          <span className="text-label-tertiary">{'\u00a0· '}</span>
           <button
             type="button"
             onClick={() => setLogOpen(true)}
-            className="pressable font-medium text-label-secondary underline-offset-2 hover:underline"
+            className="pressable relative font-medium text-tint underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:underline"
           >
             {entries.length > 0 ? 'Log another' : `Log a ${verb.noun}`}
           </button>

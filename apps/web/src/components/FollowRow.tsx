@@ -17,7 +17,7 @@ export function FollowRow({ detail }: { detail: LibraryItemDetail }) {
     setMuted.error instanceof ApiError
       ? setMuted.error.message
       : setMuted.error
-        ? 'Could not save. Please try again.'
+        ? 'Couldn’t save. Try again in a moment.'
         : null;
   return (
     <InsetGroupedList

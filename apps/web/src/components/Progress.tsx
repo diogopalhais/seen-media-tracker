@@ -1,10 +1,12 @@
 import { CaretRight, CheckCircle, Clock, PlayCircle } from '@phosphor-icons/react';
 import { formatEpisode, todayLocalDateString } from '@seen/shared';
-import { useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { cn } from '../lib/cn.js';
-import { formatRelativeDate } from '../lib/format.js';
+import { formatRelativeDate, plural } from '../lib/format.js';
 import { useSeasonQuery } from '../lib/queries.js';
 import type { SeriesStanding } from '../lib/seriesProgress.js';
+import { episodePath, useTrackEpisodes } from '../lib/trackEpisodes.js';
+import { MarkWatchedButton, useConfirmHold } from './MarkWatchedButton.js';
 
 export function ProgressBar({
   value,
@@ -26,14 +28,12 @@ export function ProgressBar({
       className={cn('h-1.5 w-full overflow-hidden rounded-full bg-fill', className)}
     >
       <div
-        className="h-full rounded-full bg-tint transition-[width] duration-300"
-        style={{ width: `${pct}%` }}
+        className="h-full rounded-full bg-tint transition-transform duration-300 ease-ios"
+        style={{ transform: `translateX(${pct - 100}%)` }}
       />
     </div>
   );
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "S2 E8 airs tomorrow", or a waiting message when the provider has no date yet. */
 export function nextToAirText(standing: SeriesStanding, today = todayLocalDateString()): string {
@@ -67,6 +67,7 @@ export function standingText(standing: SeriesStanding, today = todayLocalDateStr
 
 export interface ContinueWatchingCardProps {
   tmdbId: number;
+  itemId: string;
   standing: SeriesStanding;
   /** Route prefix of the series screen the season routes hang off (e.g. `/library/<id>` or `/search/tv/<tmdbId>`). */
   basePath: string;
@@ -76,8 +77,14 @@ export interface ContinueWatchingCardProps {
  * Where the owner stands: the next aired episode to watch, "up to date" while waiting for the next
  * one to air, or "all caught up" once the series is fully watched. Hidden until something is logged.
  */
-export function ContinueWatchingCard({ tmdbId, standing, basePath }: ContinueWatchingCardProps) {
-  const navigate = useNavigate();
+export function ContinueWatchingCard({
+  tmdbId,
+  itemId,
+  standing: latest,
+  basePath,
+}: ContinueWatchingCardProps) {
+  const [standing, hold] = useConfirmHold(latest);
+  const { mark } = useTrackEpisodes(tmdbId, itemId);
   const progress = standing.progress;
   const next = progress.nextUp;
   const season = useSeasonQuery(next ? tmdbId : undefined, next?.seasonNumber);
@@ -85,9 +92,11 @@ export function ContinueWatchingCard({ tmdbId, standing, basePath }: ContinueWat
   const nextName = next
     ? season.data?.episodes.find((e) => e.episodeNumber === next.episodeNumber)?.name
     : undefined;
-  const target = `${basePath}/season/${
-    next?.seasonNumber ?? progress.lastWatched?.seasonNumber ?? 1
-  }`;
+  const target = next
+    ? episodePath(basePath, next)
+    : `${basePath}/season/${progress.lastWatched?.seasonNumber ?? 1}`;
+  // Without an exact standing the next episode is a guess: open it, but do not offer to tick it.
+  const canMark = progress.status === 'behind' && next && progress.exact && !standing.loading;
   const status = progress.status;
   const tone =
     status === 'behind'
@@ -109,52 +118,68 @@ export function ContinueWatchingCard({ tmdbId, standing, basePath }: ContinueWat
             }${progress.remaining > 0 ? ` · ${progress.remaining} to come` : ''}`;
 
   return (
-    <section className="safe-x mt-5" aria-label="Continue watching">
-      <button
-        type="button"
-        onClick={() => navigate(target)}
-        className="card pressable flex w-full items-center gap-3 px-4 py-3 text-left"
-        data-testid="continue-watching"
-        data-status={status}
-      >
-        <span
-          className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', tone)}
+    <section className="safe-x mt-5 md:max-w-2xl" aria-label="Continue watching">
+      <div className="card flex items-center overflow-hidden">
+        <Link
+          to={target}
+          className="pressable focus-inset rounded-list no-underline hover:bg-fill-secondary flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left"
+          data-testid="continue-watching"
+          data-status={status}
         >
-          {status === 'behind' ? (
-            <PlayCircle weight="fill" className="size-6" aria-hidden="true" />
-          ) : status === 'up_to_date' ? (
-            <Clock weight="fill" className="size-6" aria-hidden="true" />
-          ) : (
-            <CheckCircle weight="fill" className="size-6" aria-hidden="true" />
-          )}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-footnote font-semibold uppercase tracking-[0.05em] text-label-secondary">
-            {label}
+          <span
+            className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', tone)}
+          >
+            {status === 'behind' ? (
+              <PlayCircle weight="fill" className="size-6" aria-hidden="true" />
+            ) : status === 'up_to_date' ? (
+              <Clock weight="fill" className="size-6" aria-hidden="true" />
+            ) : (
+              <CheckCircle weight="fill" className="size-6" aria-hidden="true" />
+            )}
           </span>
-          {status === 'behind' && next ? (
-            <span className="truncate text-body font-semibold text-label">
-              {formatEpisode(next)}
-              {nextName ? (
-                <span className="font-normal text-label-secondary"> · {nextName}</span>
-              ) : null}
-            </span>
-          ) : status === 'up_to_date' ? (
-            <span className="truncate text-body font-semibold text-label">
-              {nextToAirText(standing)}
-            </span>
-          ) : (
-            <span className="text-body font-semibold text-label">You've watched every episode</span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-footnote font-semibold caps text-label-secondary">{label}</span>
+            {status === 'behind' && next ? (
+              <span
+                key={formatEpisode(next)}
+                className="fade-enter truncate text-body font-semibold text-label"
+              >
+                {formatEpisode(next)}
+                {nextName ? (
+                  <span className="font-normal text-label-secondary"> · {nextName}</span>
+                ) : null}
+              </span>
+            ) : status === 'up_to_date' ? (
+              <span className="truncate text-body font-semibold text-label">
+                {nextToAirText(standing)}
+              </span>
+            ) : (
+              <span className="text-body font-semibold text-label">
+                You’ve watched every episode
+              </span>
+            )}
+            <ProgressBar value={barValue} max={barMax} />
+            <span className="text-caption1 tabular-nums text-label-secondary">{counter}</span>
+          </span>
+          {!canMark && (
+            <CaretRight
+              weight="bold"
+              className="size-4 shrink-0 text-label-tertiary"
+              aria-hidden="true"
+            />
           )}
-          <ProgressBar value={barValue} max={barMax} />
-          <span className="text-caption1 tabular-nums text-label-secondary">{counter}</span>
-        </span>
-        <CaretRight
-          weight="bold"
-          className="size-4 shrink-0 text-label-tertiary"
-          aria-hidden="true"
-        />
-      </button>
+        </Link>
+        {canMark && (
+          <MarkWatchedButton
+            className="mr-2"
+            label={`Mark ${formatEpisode(next)} watched`}
+            onMark={() => {
+              hold();
+              void mark([next]);
+            }}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -176,7 +201,6 @@ export function SeasonProgressHeader({
       <ProgressBar value={watched} max={total} />
       <span className="text-caption1 tabular-nums text-label-secondary">
         {watched} of {total} {unaired > 0 ? 'aired ' : ''}watched
-        {unaired > 0 ? ` · ${unaired} not aired yet` : ''}
       </span>
     </div>
   );

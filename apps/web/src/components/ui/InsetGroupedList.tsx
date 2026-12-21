@@ -1,5 +1,6 @@
 import { CaretRight } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { cn } from '../../lib/cn.js';
 
 export interface ListProps {
@@ -12,9 +13,9 @@ export interface ListProps {
 /** HIG inset grouped list: rounded container, hairline separators aligned to the text, ≥44pt rows. */
 export function InsetGroupedList({ header, footer, children, className }: ListProps) {
   return (
-    <section className={cn('safe-x my-2', className)}>
+    <section className={cn('safe-x mb-2 mt-6 md:max-w-2xl', className)}>
       {header && (
-        <h3 className="m-0 mb-1 px-2 text-footnote font-normal uppercase tracking-wide text-label-secondary">
+        <h3 className="m-0 mb-1 px-2 text-footnote font-normal caps text-label-secondary">
           {header}
         </h3>
       )}
@@ -24,7 +25,14 @@ export function InsetGroupedList({ header, footer, children, className }: ListPr
         </ul>
       </div>
       {footer && (
-        <p className="m-0 mt-2 px-1 text-footnote leading-relaxed text-label-secondary">{footer}</p>
+        // role="status": footers that change (sync results, test results, save errors) are announced;
+        // static ones never change, so they stay silent.
+        <p
+          role="status"
+          className="m-0 mt-2 px-1 text-footnote leading-relaxed text-label-secondary"
+        >
+          {footer}
+        </p>
       )}
     </section>
   );
@@ -37,6 +45,8 @@ export interface RowProps {
   /** Trailing value or control. */
   value?: ReactNode;
   onPress?: () => void;
+  /** In-app destination: renders a real link. */
+  to?: string;
   href?: string;
   external?: boolean;
   destructive?: boolean;
@@ -52,6 +62,7 @@ export function Row({
   icon,
   value,
   onPress,
+  to,
   href,
   external,
   destructive,
@@ -59,14 +70,27 @@ export function Row({
   disabled,
   className,
 }: RowProps) {
-  const interactive = Boolean(onPress || href);
+  const interactive = Boolean(onPress || href || to) && !disabled;
   const content = (
     <>
       {icon && (
-        <span className="flex size-7 shrink-0 items-center justify-center text-tint">{icon}</span>
+        <span
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center',
+            disabled ? 'text-label-tertiary' : 'text-tint',
+          )}
+        >
+          {icon}
+        </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col py-1.5">
-        <span className={cn('truncate text-body', destructive ? 'text-destructive' : 'text-label')}>
+        <span
+          className={cn(
+            'truncate text-body',
+            disabled ? 'text-label-tertiary' : destructive ? 'text-destructive' : 'text-label',
+          )}
+          title={typeof label === 'string' ? label : undefined}
+        >
           {label}
         </span>
         {detail && <span className="text-footnote text-label-secondary">{detail}</span>}
@@ -85,10 +109,18 @@ export function Row({
   );
   const base = cn(
     'flex min-h-[3rem] w-full items-center gap-3 px-4 text-left',
-    interactive && 'pressable',
-    disabled && 'opacity-40 pointer-events-none',
+    interactive && 'pressable focus-inset no-underline hover:bg-fill-secondary',
     className,
   );
+  if (to) {
+    return (
+      <li>
+        <Link to={to} className={base}>
+          {content}
+        </Link>
+      </li>
+    );
+  }
   if (href) {
     return (
       <li>

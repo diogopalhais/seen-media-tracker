@@ -141,10 +141,8 @@ export function TitleDetailsList(p: TitleDetailsListProps) {
     <InsetGroupedList header="Details" className="mt-5">
       {rows.map((row) => (
         <li key={row.key} className="flex flex-col gap-0.5 px-4 py-2.5">
-          <span className="text-caption1 font-medium uppercase tracking-[0.06em] text-label-tertiary">
-            {row.label}
-          </span>
-          <span className="text-body leading-snug text-label">{row.value}</span>
+          <span className="text-caption1 font-medium caps text-label-secondary">{row.label}</span>
+          <span className="wrap-break-word text-body text-label">{row.value}</span>
         </li>
       ))}
     </InsetGroupedList>
