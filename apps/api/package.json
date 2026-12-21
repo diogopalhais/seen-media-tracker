@@ -16,16 +16,16 @@
     "backfill-seasons": "tsx --env-file-if-exists=.env scripts/backfill-seasons.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.1",
+    "@hono/node-server": "^2.1.13",
     "@hono/zod-validator": "^0.9.1",
     "@node-rs/argon2": "^2.2.1",
     "@seen/shared": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "hono": "^4.13.7",
+    "hono": "^4.13.27",
     "pino": "^10.3.1",
     "postgres": "^3.4.9",
     "web-push": "^3.6.7",
-    "zod": "^4.6.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
