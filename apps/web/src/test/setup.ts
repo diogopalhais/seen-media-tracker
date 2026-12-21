@@ -34,6 +34,7 @@ if (!('ResizeObserver' in window))
 if (!('IntersectionObserver' in window))
   (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = NoopObserver;
 
+if (!Element.prototype.scrollTo) Element.prototype.scrollTo = () => {};
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
 if (!Element.prototype.hasPointerCapture) Element.prototype.hasPointerCapture = () => false;
 if (!Element.prototype.setPointerCapture) Element.prototype.setPointerCapture = () => {};
