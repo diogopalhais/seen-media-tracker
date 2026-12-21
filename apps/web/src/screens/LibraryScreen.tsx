@@ -11,6 +11,7 @@ import {
 } from '../components/FilterSheet.js';
 import { MediaTypeChips } from '../components/MediaTypeChips.js';
 import { NewSeasonsShelf } from '../components/NewSeasonsShelf.js';
+import { RecentGamesTile } from '../components/RecentGamesTile.js';
 import { Banner } from '../components/ui/Banner.js';
 import { Button, Spinner } from '../components/ui/Button.js';
 import { EmptyState, MediaTypeGlyph, Poster } from '../components/ui/Media.js';
@@ -19,6 +20,7 @@ import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { PosterGridSkeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
+import { type GridEntry, groupGames } from '../lib/groupGames.js';
 import { homeShelves } from '../lib/homeShelves.js';
 import { libraryTitle, MEDIA_KINDS } from '../lib/mediaKinds.js';
 import {
@@ -58,10 +60,13 @@ export function LibraryScreen() {
   const [filters, setFilters] = useState<LibraryFilters>(savedFilters);
   const [filterOpen, setFilterOpen] = useState(false);
   const navigate = useNavigate();
-  const query = useLibraryQuery(filters);
   const releases = useLibraryReleasesQuery();
   const following = useLibraryFollowingQuery();
   const games = useGamesEnabled();
+  // Only by date: sorted by title or rating, games do not crowd out the rest.
+  const grouped = games && filters.type === 'all' && filters.sort === 'recent';
+  const query = useLibraryQuery(grouped ? { ...filters, games: 'exclude' } : filters);
+  const played = useLibraryQuery({ type: 'game', sort: 'recent' }, grouped);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,6 +94,9 @@ export function LibraryScreen() {
       : query.error
         ? 'Could not load your library.'
         : null;
+  const entries: GridEntry[] = grouped
+    ? groupGames(items, played.data?.pages[0]?.items ?? [], query.hasNextPage)
+    : items.map((item) => ({ kind: 'item', item }));
   const active = !isDefaultFilters(filters);
   const shelves = homeShelves(
     following.data?.items ?? [],
@@ -100,7 +108,8 @@ export function LibraryScreen() {
   // Wait for the shelves, so they never push the grid down after it has appeared. A failing request
   // is not waited for: its shelf is left out.
   const waiting =
-    showSeries && (following.isPending || (releases.isPending && releases.failureCount === 0));
+    (showSeries && (following.isPending || (releases.isPending && releases.failureCount === 0))) ||
+    (grouped && played.isPending && played.failureCount === 0);
 
   return (
     <Screen
@@ -130,7 +139,7 @@ export function LibraryScreen() {
         className="mb-3"
       />
 
-      {errorMessage && items.length > 0 && (
+      {errorMessage && entries.length > 0 && (
         <Banner tone="error" onRetry={() => void query.refetch()}>
           {errorMessage}
         </Banner>
@@ -144,13 +153,13 @@ export function LibraryScreen() {
         </>
       )}
 
-      {items.length > 0 && !waiting && (
+      {entries.length > 0 && !waiting && (
         <ShelfHeader title={libraryTitle(filters.type)} subtitle={GRID_SUBTITLE[filters.sort]} />
       )}
       <div className="safe-x pt-1">
         {query.isPending || waiting ? (
           <PosterGridSkeleton />
-        ) : errorMessage && items.length === 0 ? (
+        ) : errorMessage && entries.length === 0 ? (
           <EmptyState
             icon={<FilmStrip />}
             title="Couldn’t load your library"
@@ -161,7 +170,7 @@ export function LibraryScreen() {
               </Button>
             }
           />
-        ) : items.length === 0 ? (
+        ) : entries.length === 0 ? (
           <EmptyState
             icon={<FilmStrip />}
             title={
@@ -190,36 +199,48 @@ export function LibraryScreen() {
           />
         ) : (
           <ul className="poster-grid m-0 list-none p-0">
-            {items.map((item) => (
-              <li key={item.id}>
-                <Link
-                  to={`/library/${item.id}`}
-                  className="pressable poster-hover flex flex-col gap-2 rounded-card no-underline focus-visible:outline-offset-4"
-                >
-                  <div className="relative">
-                    <Poster
-                      src={item.posterUrl}
-                      alt={item.title}
-                      decorative
-                      className="shadow-[var(--shadow-poster)]"
+            {entries.map((entry) => {
+              if (entry.kind === 'games')
+                return (
+                  <li key="games">
+                    <RecentGamesTile
+                      games={entry.games}
+                      onOpen={() => setFilters((f) => ({ ...f, type: 'game' }))}
                     />
-                    {filters.type === 'all' && <MediaTypeGlyph mediaType={item.mediaType} />}
-                  </div>
-                  <MediaCardText
-                    title={item.title}
-                    meta={[
-                      item.releaseYear ?? null,
-                      item.watchCount > 1 ? `${item.watchCount}×` : null,
-                      seriesStanding(item),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    tmdbRating={item.tmdbRating}
-                    ownerRating={item.rating}
-                  />
-                </Link>
-              </li>
-            ))}
+                  </li>
+                );
+              const { item } = entry;
+              return (
+                <li key={item.id}>
+                  <Link
+                    to={`/library/${item.id}`}
+                    className="pressable poster-hover flex flex-col gap-2 rounded-card no-underline focus-visible:outline-offset-4"
+                  >
+                    <div className="relative">
+                      <Poster
+                        src={item.posterUrl}
+                        alt={item.title}
+                        decorative
+                        className="shadow-[var(--shadow-poster)]"
+                      />
+                      {filters.type === 'all' && <MediaTypeGlyph mediaType={item.mediaType} />}
+                    </div>
+                    <MediaCardText
+                      title={item.title}
+                      meta={[
+                        item.releaseYear ?? null,
+                        item.watchCount > 1 ? `${item.watchCount}×` : null,
+                        seriesStanding(item),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      tmdbRating={item.tmdbRating}
+                      ownerRating={item.rating}
+                    />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
         <div ref={sentinelRef} className="flex h-12 items-center justify-center">

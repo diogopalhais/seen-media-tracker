@@ -12,9 +12,16 @@ import { todayLocalDateString } from '@seen/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 
+interface LibraryListFilters {
+  type: MediaTypeFilter;
+  sort: LibrarySort;
+  /** `exclude` leaves games out of type `all`. */
+  games?: 'exclude';
+}
+
 export const queryKeys = {
   session: ['session'] as const,
-  library: (filters: { type: MediaTypeFilter; sort: LibrarySort }) => ['library', filters] as const,
+  library: (filters: LibraryListFilters) => ['library', filters] as const,
   libraryAll: ['library'] as const,
   // Shares the 'library' prefix so watch mutations invalidate it along with the list.
   libraryReleases: ['library', 'releases'] as const,
@@ -76,13 +83,14 @@ export function useSteamEnabled(): boolean {
   return session.data?.features.steam ?? false;
 }
 
-export function useLibraryQuery(filters: { type: MediaTypeFilter; sort: LibrarySort }) {
+export function useLibraryQuery(filters: LibraryListFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: queryKeys.library(filters),
     queryFn: ({ pageParam }) =>
       api.library({ ...filters, ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
     staleTime: 30_000,
   });
 }
