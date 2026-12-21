@@ -277,14 +277,19 @@ export function WatchActions({
               : plays[0]
                 ? `${verb.past} ${formatDate(plays[0].playedOn)} · ${formatPlaytime(plays.reduce((n, p) => n + p.minutes, 0))} on Steam`
                 : verb.past}
-          <span className="text-label-tertiary">{'\u00a0· '}</span>
-          <button
-            type="button"
-            onClick={() => setLogOpen(true)}
-            className="pressable relative font-medium text-tint underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:underline"
-          >
-            {entries.length > 0 ? 'Log another' : `Log a ${verb.noun}`}
-          </button>
+          {/* Without a saved log the Log button above opens the same form. */}
+          {entries.length > 0 && (
+            <>
+              <span className="text-label-tertiary">{'\u00a0· '}</span>
+              <button
+                type="button"
+                onClick={() => setLogOpen(true)}
+                className="pressable relative font-medium text-tint underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:underline"
+              >
+                Log another
+              </button>
+            </>
+          )}
         </p>
       )}
       {errorMessage && (
