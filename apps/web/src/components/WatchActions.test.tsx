@@ -216,6 +216,9 @@ describe('WatchActions for a series', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Up to date. Log a watch' })).toBeInTheDocument();
+    // One way to log is enough: the Log button is on screen.
+    expect(screen.getByRole('button', { name: 'Log with details' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Log a/ })).toBeNull();
     expect(screen.getByTestId('watch-standing')).toHaveTextContent(
       /^S2 E6 airs .* · 15 of 18 episodes aired/,
     );
