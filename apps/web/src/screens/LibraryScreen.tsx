@@ -1,7 +1,8 @@
 import { FilmStrip, MagnifyingGlass, SlidersHorizontal } from '@phosphor-icons/react';
-import { formatPlaytime, type LibraryItemSummary } from '@seen/shared';
+import { formatPlaytime, type LibraryItemSummary, todayLocalDateString } from '@seen/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ContinueShelf } from '../components/ContinueShelf.js';
 import {
   DEFAULT_FILTERS,
   FilterSheet,
@@ -9,7 +10,7 @@ import {
   type LibraryFilters,
 } from '../components/FilterSheet.js';
 import { MediaTypeChips } from '../components/MediaTypeChips.js';
-import { episodesLeft, ReleaseBadge, ReleasesShelf } from '../components/ReleasesShelf.js';
+import { NewSeasonsShelf } from '../components/NewSeasonsShelf.js';
 import { Banner } from '../components/ui/Banner.js';
 import { Button, Spinner } from '../components/ui/Button.js';
 import { EmptyState, MediaTypeGlyph, Poster } from '../components/ui/Media.js';
@@ -18,8 +19,14 @@ import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { PosterGridSkeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
+import { homeShelves } from '../lib/homeShelves.js';
 import { libraryTitle, MEDIA_KINDS } from '../lib/mediaKinds.js';
-import { useGamesEnabled, useLibraryQuery, useLibraryReleasesQuery } from '../lib/queries.js';
+import {
+  useGamesEnabled,
+  useLibraryFollowingQuery,
+  useLibraryQuery,
+  useLibraryReleasesQuery,
+} from '../lib/queries.js';
 
 /**
  * Grid meta for a series: "3 left" (aired, unwatched), "Up to date", "Watched", or the ticked
@@ -53,6 +60,7 @@ export function LibraryScreen() {
   const navigate = useNavigate();
   const query = useLibraryQuery(filters);
   const releases = useLibraryReleasesQuery();
+  const following = useLibraryFollowingQuery();
   const games = useGamesEnabled();
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -82,6 +90,17 @@ export function LibraryScreen() {
         ? 'Could not load your library.'
         : null;
   const active = !isDefaultFilters(filters);
+  const shelves = homeShelves(
+    following.data?.items ?? [],
+    releases.data?.items ?? [],
+    todayLocalDateString(),
+  );
+  const showSeries = filters.type === 'all' || filters.type === 'tv';
+
+  // Wait for the shelves, so they never push the grid down after it has appeared. A failing request
+  // is not waited for: its shelf is left out.
+  const waiting =
+    showSeries && (following.isPending || (releases.isPending && releases.failureCount === 0));
 
   return (
     <Screen
@@ -118,20 +137,23 @@ export function LibraryScreen() {
       )}
 
       {/* Episode shelves belong to series: shown for All and for the TV filter. */}
-      {(filters.type === 'all' || filters.type === 'tv') && releases.data && (
-        <ReleasesShelf items={releases.data.items} />
+      {showSeries && !waiting && (
+        <>
+          <ContinueShelf items={shelves.continuing} updatedAt={following.dataUpdatedAt} />
+          <NewSeasonsShelf items={shelves.newSeasons} />
+        </>
       )}
 
-      {items.length > 0 && (
+      {items.length > 0 && !waiting && (
         <ShelfHeader title={libraryTitle(filters.type)} subtitle={GRID_SUBTITLE[filters.sort]} />
       )}
       <div className="safe-x pt-1">
-        {query.isPending ? (
+        {query.isPending || waiting ? (
           <PosterGridSkeleton />
         ) : errorMessage && items.length === 0 ? (
           <EmptyState
             icon={<FilmStrip />}
-            title="Couldn't load your library"
+            title="Couldn’t load your library"
             message={errorMessage}
             action={
               <Button variant="tinted" onClick={() => void query.refetch()}>
@@ -148,7 +170,7 @@ export function LibraryScreen() {
             message={
               filters.type !== 'all'
                 ? `Nothing of this kind yet. Pick another chip above, or search for a ${MEDIA_KINDS[filters.type].label.toLowerCase()} to log.`
-                : 'Find a movie, series or game and log your first watch.'
+                : 'Find a movie, series or game and log your first one.'
             }
             action={
               active ? (
@@ -167,7 +189,7 @@ export function LibraryScreen() {
             }
           />
         ) : (
-          <ul className="poster-grid reveal m-0 list-none p-0">
+          <ul className="poster-grid m-0 list-none p-0">
             {items.map((item) => (
               <li key={item.id}>
                 <Link
@@ -178,11 +200,9 @@ export function LibraryScreen() {
                     <Poster
                       src={item.posterUrl}
                       alt={item.title}
+                      decorative
                       className="shadow-[var(--shadow-poster)]"
                     />
-                    {item.release?.kind === 'new_episode' && (
-                      <ReleaseBadge kind="new_episode" left={episodesLeft(item)} />
-                    )}
                     {filters.type === 'all' && <MediaTypeGlyph mediaType={item.mediaType} />}
                   </div>
                   <MediaCardText

@@ -3,7 +3,10 @@ import {
   ANNOUNCE_WINDOW_DAYS,
   computeProgress,
   type EpisodeWatch,
+  FOLLOWING_ACTIVE_DAYS,
+  FOLLOWING_LIMIT,
   isOngoingSeries,
+  LIBRARY_PAGE_MAX,
   type LibraryItemDetail,
   type LibraryItemSummary,
   type LibraryListQuery,
@@ -650,6 +653,12 @@ export class LibraryRepository {
         behind: p.behind,
         exact: p.exact,
         nextUp: p.nextUp,
+        seasons: p.perSeason.map(({ seasonNumber, aired, total }) => ({
+          seasonNumber,
+          aired,
+          total,
+          rating: r.seasons?.find((s) => s.seasonNumber === seasonNumber)?.rating ?? null,
+        })),
       });
     }
     return out;
@@ -785,6 +794,36 @@ export class LibraryRepository {
       RELEASES_LIMIT,
       0,
     );
+  }
+
+  /**
+   * Followed series the owner is in the middle of: active lately and with a next aired episode to
+   * watch. A new episode lifts an active series, but does not bring back one left years ago: that
+   * stays with the releases. The standing is computed in code, so the limit applies after it.
+   */
+  async listFollowing(today: string): Promise<LibraryItemSummary[]> {
+    const fresh = hasNewEpisode(today);
+    const last = lastWatchedOn();
+    const candidates = await this.summaries(
+      today,
+      [
+        hasActivity(),
+        eq(mediaItems.mediaType, 'tv'),
+        isNull(mediaItems.mutedAt),
+        sql`${last}::date >= (${today}::date - ${FOLLOWING_ACTIVE_DAYS}::int)`,
+      ],
+      [
+        sql`greatest(${last}::date, case when ${fresh} then ${mediaItems.lastEpisodeAirDate} end) desc`,
+        // Same day: the series ticked last comes first.
+        sql`(select max(ew.created_at) from ${episodeWatches} ew where ew.media_item_id = ${itemId}) desc nulls last`,
+        desc(mediaItems.id),
+      ],
+      LIBRARY_PAGE_MAX,
+      0,
+    );
+    return candidates
+      .filter((i) => i.progress?.status === 'behind' && i.progress.nextUp !== null)
+      .slice(0, FOLLOWING_LIMIT);
   }
 
   /**

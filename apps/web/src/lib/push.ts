@@ -142,7 +142,10 @@ export function usePushState(publicKey: string | null | undefined) {
             busy: false,
             enabled: result === 'enabled',
             permission: Notification.permission,
-            error: result === 'denied' ? 'Notifications were not allowed.' : null,
+            error:
+              result === 'denied'
+                ? 'Notifications are blocked. Allow them for Seen in your device’s settings, then turn this on again.'
+                : null,
           }));
         } else {
           await disablePush();

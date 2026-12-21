@@ -8,6 +8,7 @@ import type {
   SetEpisodesWatchedRequest,
   UpdateWatchRequest,
 } from '@seen/shared';
+import { todayLocalDateString } from '@seen/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 
@@ -17,6 +18,7 @@ export const queryKeys = {
   libraryAll: ['library'] as const,
   // Shares the 'library' prefix so watch mutations invalidate it along with the list.
   libraryReleases: ['library', 'releases'] as const,
+  libraryFollowing: ['library', 'following'] as const,
   libraryItem: (id: string) => ['library-item', id] as const,
   search: (q: string, type: MediaTypeFilter) => ['search', q, type] as const,
   searchAll: ['search'] as const,
@@ -99,6 +101,17 @@ export function useLibraryReleasesQuery() {
     queryKey: queryKeys.libraryReleases,
     queryFn: api.libraryReleases,
     staleTime: 60_000,
+  });
+}
+
+/** Followed series with a next episode, for the Continue watching shelf. */
+export function useLibraryFollowingQuery() {
+  return useQuery({
+    queryKey: queryKeys.libraryFollowing,
+    queryFn: api.libraryFollowing,
+    staleTime: 30_000,
+    // The library waits for this before it renders; without it the shelf is simply left out.
+    retry: false,
   });
 }
 
@@ -222,7 +235,11 @@ export function useLogoutMutation() {
 export function useSetEpisodesWatchedMutation(tmdbId: number, itemId: string | undefined) {
   const qc = useQueryClient();
   const invalidate = useInvalidateLibrary();
+  const mutationKey = ['episodes', tmdbId];
   return useMutation({
+    mutationKey,
+    // Quick ticks are sent one after another, so the server's replies arrive in order.
+    scope: { id: `episodes-${tmdbId}` },
     mutationFn: (body: Omit<SetEpisodesWatchedRequest, 'tmdbId'>) =>
       api.setEpisodesWatched({ tmdbId, ...body }),
     onMutate: async (body) => {
@@ -231,7 +248,7 @@ export function useSetEpisodesWatchedMutation(tmdbId: number, itemId: string | u
       await qc.cancelQueries({ queryKey: key });
       const previous = qc.getQueryData<LibraryItemDetail>(key);
       if (previous) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayLocalDateString();
         const keyOf = (w: { seasonNumber: number; episodeNumber: number }) =>
           `${w.seasonNumber}:${w.episodeNumber}`;
         const wanted = new Set(body.episodes.map(keyOf));
@@ -254,8 +271,12 @@ export function useSetEpisodesWatchedMutation(tmdbId: number, itemId: string | u
     onError: (_err, _body, context) => {
       if (itemId && context?.previous)
         qc.setQueryData(queryKeys.libraryItem(itemId), context.previous);
+      // Other ticks may have been queued on top of this one: let the server settle what is true.
+      if (itemId) void qc.invalidateQueries({ queryKey: queryKeys.libraryItem(itemId) });
     },
     onSuccess: (res) => {
+      // With more ticks queued, this reply is already out of date: applying it would untick them.
+      if (qc.isMutating({ mutationKey }) > 1) return;
       const key = queryKeys.libraryItem(res.item.id);
       const current = qc.getQueryData<LibraryItemDetail>(key);
       if (current)

@@ -75,6 +75,7 @@ const seasonDetailsSchema = z.object({
   overview: z.string().default(''),
   air_date: z.string().nullish(),
   poster_path: z.string().nullish(),
+  vote_average: z.number().nullish(),
   episodes: z
     .array(
       z.object({
@@ -247,10 +248,15 @@ const tvDetailsSchema = z.object({
         name: z.string().default(''),
         episode_count: z.number().default(0),
         air_date: z.string().nullish(),
+        vote_average: z.number().nullish(),
       }),
     )
     .default([]),
 });
+
+/** A season's average; TMDB sends 0, and no vote count, for a season nobody has rated. */
+const seasonRating = (average: number | null | undefined): number | null =>
+  average ? Math.round(average * 10) / 10 : null;
 
 /** Fields that only games fill in. */
 const NOT_A_GAME: Pick<
@@ -426,6 +432,7 @@ export class TmdbProvider implements FilmProvider {
           episodeCount: s.episode_count,
           airDate: s.air_date || null,
           isSpecials: s.season_number === 0,
+          rating: seasonRating(s.vote_average),
         })),
       voteAverage: d.vote_average ?? null,
       voteCount: d.vote_count ?? 0,
@@ -526,6 +533,7 @@ export class TmdbProvider implements FilmProvider {
       overview: d.overview,
       airDate: d.air_date || null,
       posterPath: d.poster_path ?? null,
+      rating: seasonRating(d.vote_average),
       episodes: d.episodes
         .slice()
         .sort((a, b) => a.episode_number - b.episode_number)

@@ -1,4 +1,21 @@
+/* Blossom Carousel ships its styles in this layer; declaring it first ranks it below Tailwind's
+   layers, so utilities such as flex and gap on a carousel still apply. */
+@layer blossom-carousel;
 @import "tailwindcss";
+@import "@blossom-carousel/react/style.css";
+
+/* dark: follows the app's theme, not only the OS: the Settings toggle sets data-theme, and "system"
+   (no attribute) falls back to prefers-color-scheme. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
 
 /* ---------------------------------------------------------------------------
    Design tokens — iOS semantic colours (HIG "system colors") for light/dark,
@@ -18,21 +35,31 @@
   --bg-grouped-secondary: #ffffff;
   --bg-elevated: #ffffff;
   --separator: rgba(0, 0, 0, 0.08);
-  --separator-opaque: #e3e3e6;
   --card-border: rgba(0, 0, 0, 0.06);
   --fill: rgba(120, 120, 128, 0.14);
   --fill-secondary: rgba(120, 120, 128, 0.1);
-  --tint: #007aff;
+  --tint: #005ec4;
+  /* Solid tint behind white text. Same as --tint in light; a deeper blue in dark, where --tint is too light for white. */
+  --tint-fill: var(--tint);
   --tint-contrast: #ffffff;
-  --destructive: #e5484d;
-  --success: #2f9e5f;
-  --warning: #f0a020;
-  --star: #f5b400;
-  --gray: #8a8a8f;
+  --destructive: #d1242f;
+  --success: #1f7a45;
+  /* Score bands for the people's rating ring (see RatingRing): teal, green, yellow, orange, rose. */
+  /* Own hues, not the tint or destructive tokens, so blue still means "tap" and red "delete".
+     Each is at least 3:1 on cards and the grouped background. */
+  --rating-excellent: #0b8aa8;
+  --rating-good: #2b8a4e;
+  --rating-average: #a87d00;
+  --rating-poor: #c95f0c;
+  --rating-bad: #c7364f;
+  /* 1px inset edge on content images: pure black or white, never a tinted neutral. */
+  --image-outline: oklch(0 0 0 / 0.1);
   /* One flat, desaturated accent per media kind (slate violet, muted teal, sand). Always paired with a glyph and a label. */
-  --kind-movie: #6b67b5;
-  --kind-tv: #4a97a8;
-  --kind-game: #c48a45;
+  --kind-movie: #6864b0;
+  --kind-tv: #337686;
+  --kind-game: #926427;
+  /* Label on a solid kind fill (selected chips). */
+  --kind-contrast: #ffffff;
   --bar-bg: rgba(242, 242, 246, 0.78);
   --glass: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(255, 255, 255, 0.7);
@@ -56,20 +83,24 @@
     --bg-grouped-secondary: #18181b;
     --bg-elevated: #232327;
     --separator: rgba(255, 255, 255, 0.09);
-    --separator-opaque: #2a2a2e;
     --card-border: rgba(255, 255, 255, 0.06);
     --fill: rgba(255, 255, 255, 0.09);
     --fill-secondary: rgba(255, 255, 255, 0.06);
-    --tint: #0a84ff;
+    --tint: #1a8cff;
+    --tint-fill: #0060df;
     --tint-contrast: #ffffff;
     --destructive: #ff5d5d;
     --success: #4cc27a;
-    --warning: #ffb340;
-    --star: #ffd60a;
-    --gray: #8a8a8f;
+    --rating-excellent: #3cc8e6;
+    --rating-good: #4cc27a;
+    --rating-average: #ffd60a;
+    --rating-poor: #ff9f0a;
+    --rating-bad: #ff6b81;
+    --image-outline: oklch(1 0 0 / 0.1);
     --kind-movie: #8b87d3;
     --kind-tv: #6cb9ca;
     --kind-game: #d8a566;
+    --kind-contrast: #0d0d0f;
     --bar-bg: rgba(13, 13, 15, 0.72);
     --glass: rgba(30, 30, 34, 0.62);
     --glass-border: rgba(255, 255, 255, 0.1);
@@ -93,20 +124,24 @@
   --bg-grouped-secondary: #18181b;
   --bg-elevated: #232327;
   --separator: rgba(255, 255, 255, 0.09);
-  --separator-opaque: #2a2a2e;
   --card-border: rgba(255, 255, 255, 0.06);
   --fill: rgba(255, 255, 255, 0.09);
   --fill-secondary: rgba(255, 255, 255, 0.06);
-  --tint: #0a84ff;
+  --tint: #1a8cff;
+  --tint-fill: #0060df;
   --tint-contrast: #ffffff;
   --destructive: #ff5d5d;
   --success: #4cc27a;
-  --warning: #ffb340;
-  --star: #ffd60a;
-  --gray: #8a8a8f;
+  --rating-excellent: #3cc8e6;
+  --rating-good: #4cc27a;
+  --rating-average: #ffd60a;
+  --rating-poor: #ff9f0a;
+  --rating-bad: #ff6b81;
+  --image-outline: oklch(1 0 0 / 0.1);
   --kind-movie: #8b87d3;
   --kind-tv: #6cb9ca;
   --kind-game: #d8a566;
+  --kind-contrast: #0d0d0f;
   --bar-bg: rgba(13, 13, 15, 0.72);
   --glass: rgba(30, 30, 34, 0.62);
   --glass-border: rgba(255, 255, 255, 0.1);
@@ -132,19 +167,17 @@
   --color-bg-grouped-secondary: var(--bg-grouped-secondary);
   --color-bg-elevated: var(--bg-elevated);
   --color-separator: var(--separator);
-  --color-separator-opaque: var(--separator-opaque);
   --color-fill: var(--fill);
   --color-fill-secondary: var(--fill-secondary);
   --color-tint: var(--tint);
   --color-tint-contrast: var(--tint-contrast);
+  --color-tint-fill: var(--tint-fill);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-star: var(--star);
-  --color-gray: var(--gray);
   --color-kind-movie: var(--kind-movie);
   --color-kind-tv: var(--kind-tv);
   --color-kind-game: var(--kind-game);
+  --color-kind-contrast: var(--kind-contrast);
   --color-bar: var(--bar-bg);
   --color-overlay: var(--overlay);
   --color-card-border: var(--card-border);
@@ -197,12 +230,30 @@
   --duration-screen: 300ms;
 }
 
+/* Hover styles only for a real pointer, so a tap never leaves an element stuck in its hover state. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* Small uppercase labels (section headers, field and stat labels). Not named "overline": Tailwind
+   has a utility of that name, which draws a line above the text. */
+@utility caps {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 @layer base {
   html {
     background: var(--bg-grouped);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     height: 100%;
   }
   body {
@@ -240,6 +291,14 @@
     font: inherit;
     color: inherit;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
   button {
     cursor: pointer;
     background: none;
@@ -254,7 +313,7 @@
     font-size: max(1rem, var(--text-body));
   }
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--tint) 60%, transparent);
+    outline: 2px solid var(--tint);
     outline-offset: 2px;
     border-radius: var(--radius-control);
   }
@@ -314,14 +373,23 @@
     min-width: var(--spacing-target);
     min-height: var(--spacing-target);
   }
+  /* Rows and buttons inside a clipping card: draw the focus ring inside, where it stays visible. */
+  .focus-inset:focus-visible {
+    outline-offset: -2px;
+  }
+  /* The independent scale property composes with the poster hover lift (transform) instead of
+     fighting it. Disabled controls give no press feedback. Wide rows and cards barely shrink;
+     buttons set --press-scale to 0.96. */
   .pressable {
     transition:
+      background-color 120ms var(--ease-ios),
+      color 120ms var(--ease-ios),
       opacity 120ms var(--ease-ios),
-      transform 120ms var(--ease-ios);
+      scale 120ms var(--ease-ios);
   }
-  .pressable:active {
+  .pressable:not(:disabled, [aria-disabled="true"]):active {
     opacity: 0.7;
-    transform: scale(0.985);
+    scale: var(--press-scale, 0.985);
   }
   .screen-enter {
     animation: screen-in var(--duration-screen) var(--ease-ios) both;
@@ -332,7 +400,10 @@
   .skeleton {
     background: linear-gradient(90deg, var(--fill) 25%, var(--fill-secondary) 50%, var(--fill) 75%);
     background-size: 200% 100%;
-    animation: shimmer 1.4s linear infinite;
+    /* Hidden for the first 300ms, so a fast response never flashes a skeleton. */
+    animation:
+      shimmer 1.4s linear infinite,
+      fade-in 150ms 300ms backwards;
     border-radius: var(--radius-control);
   }
   .visually-hidden {
@@ -369,6 +440,13 @@
       opacity: 0.55;
     }
   }
+  /* Badges on dark glass over artwork use the dark palette in both themes. */
+  .on-artwork {
+    --kind-movie: #a5a1e6;
+    --kind-tv: #6cb9ca;
+    --kind-game: #d8a566;
+    --success: #4cc27a;
+  }
   /* Fine film grain over hero imagery; SVG turbulence, no network. */
   .grain::after {
     content: "";
@@ -379,50 +457,23 @@
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
-  /* Staggered reveal for grids and shelves: each child fades up with a small delay. */
-  .reveal > * {
-    animation: reveal-up var(--duration-screen) var(--ease-ios) both;
-  }
-  .reveal > *:nth-child(1) {
-    animation-delay: 0ms;
-  }
-  .reveal > *:nth-child(2) {
-    animation-delay: 30ms;
-  }
-  .reveal > *:nth-child(3) {
-    animation-delay: 60ms;
-  }
-  .reveal > *:nth-child(4) {
-    animation-delay: 90ms;
-  }
-  .reveal > *:nth-child(5) {
-    animation-delay: 120ms;
-  }
-  .reveal > *:nth-child(6) {
-    animation-delay: 150ms;
-  }
-  .reveal > *:nth-child(7) {
-    animation-delay: 180ms;
-  }
-  .reveal > *:nth-child(8) {
-    animation-delay: 210ms;
-  }
-  .reveal > *:nth-child(n + 9) {
-    animation-delay: 240ms;
-  }
   .poster-hover {
     transition:
       transform 200ms var(--ease-ios),
-      box-shadow 200ms var(--ease-ios);
+      box-shadow 200ms var(--ease-ios),
+      opacity 120ms var(--ease-ios),
+      scale 120ms var(--ease-ios);
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
+    .card.pressable:hover {
+      background: color-mix(in srgb, var(--bg-grouped-secondary) 95%, var(--label));
+    }
     .poster-hover:hover {
       transform: translateY(-3px);
       box-shadow: var(--shadow);
     }
   }
   .display {
-    font-family: var(--font-display);
     letter-spacing: -0.02em;
     font-feature-settings: "ss01";
   }
@@ -449,13 +500,62 @@
   animation: fade-out 220ms var(--ease-ios) both;
 }
 .sheet-panel[data-state="open"] {
-  animation: sheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards, not both: a held end state would override the drag transform. */
+  animation: sheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .sheet-panel[data-state="closed"] {
   animation: sheet-out 240ms var(--ease-ios) both;
 }
 .sheet-panel {
   will-change: transform;
+  /* Settles back after a drag that did not dismiss. */
+  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* From md the sheet is a centred panel: sliding up from below would start it half on screen. */
+@media (min-width: 48rem) {
+  .sheet-panel[data-state="open"] {
+    animation-name: panel-in;
+  }
+  .sheet-panel[data-state="closed"] {
+    animation: panel-out 150ms var(--ease-ios) both;
+  }
+}
+/* Alerts grow from the centre. Only scale is animated: the translate property does the centring. */
+.alert-overlay[data-state="open"] {
+  animation: fade-in 200ms var(--ease-ios) both;
+}
+.alert-overlay[data-state="closed"] {
+  animation: fade-out 150ms var(--ease-ios) both;
+}
+.alert-panel[data-state="open"] {
+  animation: alert-in 200ms var(--ease-ios) both;
+}
+.alert-panel[data-state="closed"] {
+  animation: alert-out 150ms var(--ease-ios) both;
+}
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+@keyframes alert-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
 }
 @keyframes sheet-in {
   from {
@@ -467,7 +567,7 @@
 }
 @keyframes sheet-out {
   from {
-    transform: translateY(0);
+    transform: translateY(var(--drag-y, 0px));
   }
   to {
     transform: translateY(100%);
@@ -485,7 +585,7 @@
 .disclosure {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 320ms var(--ease-ios);
+  transition: grid-template-rows 250ms var(--ease-ios);
 }
 .disclosure[data-open="true"] {
   grid-template-rows: 1fr;
@@ -493,16 +593,6 @@
 .disclosure > * {
   overflow: hidden;
   min-height: 0;
-}
-@keyframes reveal-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 @keyframes fade-in {
   from {
@@ -512,21 +602,102 @@
     opacity: 1;
   }
 }
+/* A tick lands with a small pop. */
+.check-pop {
+  animation: check-pop 200ms var(--ease-ios) backwards;
+}
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+/* The episode a Continue link opened: tinted on arrival, then fades to its normal background. */
+.episode-arrival {
+  animation: episode-arrival 1600ms ease-out backwards;
+}
+@keyframes episode-arrival {
+  from,
+  35% {
+    background-color: color-mix(in srgb, var(--tint) 22%, transparent);
+  }
+}
+.toast[data-state="open"] {
+  animation: toast-in 220ms var(--ease-ios) backwards;
+}
+.toast[data-state="closed"] {
+  animation: toast-out 150ms var(--ease-ios) both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes spinner-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
 @keyframes shimmer {
   to {
     background-position: -200% 0;
   }
 }
 
-/* Reduce Motion: no sliding, scaling or shimmering anywhere; sheets and dialogs appear instantly. */
+/* Reduce Motion: no sliding, scaling or shimmering anywhere. Colour and opacity changes stay. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-property: color, background-color, border-color, opacity !important;
     scroll-behavior: auto !important;
+  }
+  .pressable:active {
+    scale: none !important;
+  }
+  .poster-hover:hover {
+    transform: none !important;
+  }
+  .toast[data-state="open"],
+  .check-pop {
+    animation: fade-in 200ms !important;
+  }
+  .toast[data-state="closed"] {
+    animation: fade-out 150ms both !important;
+  }
+  .episode-arrival {
+    animation-duration: 1600ms !important;
+  }
+  /* A spinner that stands still looks broken: pulse it instead of turning it. */
+  .animate-spin {
+    animation: spinner-pulse 1s ease-in-out infinite alternate !important;
+  }
+  /* Sheets, overlays and banners still show that they arrived and left: a short fade, no movement. */
+  .sheet-overlay,
+  .sheet-panel,
+  .alert-overlay,
+  .alert-panel,
+  .screen-enter,
+  .fade-enter {
+    animation-duration: 200ms !important;
+  }
+  .screen-enter,
+  .alert-panel[data-state="open"],
+  .sheet-panel[data-state="open"] {
+    animation-name: fade-in !important;
+  }
+  .alert-panel[data-state="closed"],
+  .sheet-panel[data-state="closed"] {
+    animation-name: fade-out !important;
   }
 }
 
@@ -540,6 +711,50 @@
     .poster-grid {
       grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
       gap: 1rem;
+    }
+  }
+}
+
+@layer components {
+  /* People's rating ring: the band colour comes from data-tier; round caps, starts at 12 o'clock. */
+  .rating-ring {
+    --ring-color: var(--rating-average);
+    transform: rotate(-90deg);
+  }
+  .rating-ring[data-tier="excellent"] {
+    --ring-color: var(--rating-excellent);
+  }
+  .rating-ring[data-tier="good"] {
+    --ring-color: var(--rating-good);
+  }
+  .rating-ring[data-tier="poor"] {
+    --ring-color: var(--rating-poor);
+  }
+  .rating-ring[data-tier="bad"] {
+    --ring-color: var(--rating-bad);
+  }
+  .rating-ring circle {
+    fill: none;
+    stroke: var(--ring-color);
+    stroke-width: 8;
+  }
+  .rating-ring-track {
+    opacity: 0.28;
+  }
+  .rating-ring-fill {
+    stroke-linecap: round;
+  }
+}
+
+@layer components {
+  /* Blossom blocks selection and the iOS long-press menu inside every carousel, but its drag
+     engine only loads for a mouse. Elsewhere scrolling is native, so restore both: long-press
+     on a poster opens the link preview again. */
+  @media not all and (hover: hover) and (pointer: fine) {
+    [blossom-carousel] * {
+      -webkit-user-select: auto;
+      user-select: auto;
+      -webkit-touch-callout: default;
     }
   }
 }

@@ -6,3 +6,6 @@ onlyBuiltDependencies:
   - "@biomejs/biome"
   - esbuild
   - "@electric-sql/pglite"
+overrides:
+  # Released alongside @blossom-carousel/react 1.8.0; avoids pulling a days-old core release.
+  "@blossom-carousel/core": 1.1.10

@@ -11,9 +11,16 @@ export function formatRuntime(minutes: number | null): string | null {
   return h > 0 ? `${h}h ${m > 0 ? `${m}m` : ''}`.trim() : `${m}m`;
 }
 
+const pluralRules = new Intl.PluralRules('en');
+
+/** "1 episode", "3 episodes". Pass `many` for irregular plurals ("1 series", "2 series"). */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${pluralRules.select(n) === 'one' ? one : many}`;
+}
+
 export function formatSeasons(n: number | null): string | null {
   if (!n) return null;
-  return n === 1 ? '1 season' : `${n} seasons`;
+  return plural(n, 'season');
 }
 
 export function seasonLabel(season: number | null): string {
@@ -44,5 +51,12 @@ export function formatRelativeDate(isoDate: string, today: string): string {
   if (target === null || base === null) return formatDate(isoDate);
   const diff = target - base;
   if (Math.abs(diff) >= 14) return formatDate(isoDate);
-  return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(diff, 'day');
+  // English, like the sentences around it ("Airs in 3 days"), whatever the device's language.
+  return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(diff, 'day');
+}
+
+/** How much of a season is out: "3 of 10 aired", "All 10 aired", or "10 episodes" before it starts. */
+export function seasonAiring(aired: number, total: number): string {
+  if (aired === 0) return plural(total, 'episode');
+  return aired >= total ? `All ${total} aired` : `${aired} of ${total} aired`;
 }

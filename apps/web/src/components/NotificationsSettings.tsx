@@ -1,6 +1,7 @@
 import { BellRinging, PaperPlaneTilt } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
+import { plural } from '../lib/format.js';
 import { usePushState } from '../lib/push.js';
 import { usePushConfigQuery } from '../lib/queries.js';
 import { InsetGroupedList, Row } from './ui/InsetGroupedList.js';
@@ -41,10 +42,10 @@ export function NotificationsSettings() {
       setTestResult(
         r.sent === 0
           ? 'No device received it. Turn notifications off and on again.'
-          : `Sent to ${r.sent} ${r.sent === 1 ? 'device' : 'devices'}.`,
+          : `Sent to ${plural(r.sent, 'device')}.`,
       );
     } catch {
-      setTestResult('Could not send the test.');
+      setTestResult('Couldn’t send the test. Check your connection and try again.');
     } finally {
       setTesting(false);
     }

@@ -36,12 +36,12 @@ export function SegmentedControl<T extends string>({
           key={seg.value}
           value={seg.value}
           className={cn(
-            'relative truncate rounded-full px-2 text-[0.875rem] font-medium transition-colors duration-150',
-            'data-[state=checked]:bg-bg-elevated data-[state=checked]:text-label data-[state=checked]:font-semibold data-[state=checked]:shadow-[0_1px_3px_rgba(0,0,0,0.1),0_0_0_1px_var(--card-border)]',
+            'relative min-w-0 rounded-full before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[""] border border-transparent px-2 text-footnote font-medium transition-colors duration-150',
+            'data-[state=checked]:bg-bg-elevated data-[state=checked]:text-label data-[state=checked]:font-semibold data-[state=checked]:border-card-border data-[state=checked]:shadow-[var(--shadow-card)]',
             'data-[state=unchecked]:text-label-secondary',
           )}
         >
-          {seg.label}
+          <span className="block truncate">{seg.label}</span>
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>

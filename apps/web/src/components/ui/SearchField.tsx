@@ -21,7 +21,7 @@ export function SearchField({
   return (
     <div
       className={cn(
-        'relative flex h-11 items-center rounded-2xl border border-card-border bg-bg-grouped-secondary shadow-[var(--shadow-card)] focus-within:ring-2 focus-within:ring-tint/40',
+        'relative flex h-11 items-center rounded-2xl border border-label-tertiary bg-bg-grouped-secondary shadow-[var(--shadow-card)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tint',
         className,
       )}
     >

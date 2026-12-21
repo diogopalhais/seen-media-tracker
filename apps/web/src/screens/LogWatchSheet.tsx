@@ -17,6 +17,7 @@ import { Sheet } from '../components/ui/Sheet.js';
 import { ApiError } from '../lib/api.js';
 import { seasonLabel } from '../lib/format.js';
 import { useLogWatchMutation, useUpdateWatchMutation } from '../lib/queries.js';
+import { toast } from '../lib/toast.js';
 
 export interface WatchTarget {
   mediaType: MediaType;
@@ -141,7 +142,7 @@ export function LogWatchSheet({ open, onOpenChange, target, mode, onSaved }: Log
         setFormError({
           tone: 'offline',
           message:
-            "You're offline. Your watch hasn't been saved — try again when you're back online.",
+            'You’re offline. Your watch hasn’t been saved — try again when you’re back online.',
         });
         return;
       }
@@ -149,11 +150,16 @@ export function LogWatchSheet({ open, onOpenChange, target, mode, onSaved }: Log
       setFormError({ tone: 'error', message: err.message });
       return;
     }
-    setFormError({ tone: 'error', message: 'Something went wrong. Please try again.' });
+    setFormError({ tone: 'error', message: 'Nothing was saved. Try again in a moment.' });
   };
 
   const save = async () => {
     if (pending) return;
+    if (!form.watchedOn) {
+      setFieldErrors((e) => ({ ...e, watchedOn: 'Pick the date.' }));
+      document.getElementById('watchedOn')?.focus();
+      return;
+    }
     setFormError(null);
     const rating = form.rating;
     const season = target.mediaType === 'tv' && form.season !== '' ? Number(form.season) : null;
@@ -180,6 +186,12 @@ export function LogWatchSheet({ open, onOpenChange, target, mode, onSaved }: Log
         res = await updateWatch.mutateAsync({ id: mode.entry.id, body });
       }
       setInitial(form);
+      toast({
+        message:
+          mode.kind === 'create'
+            ? `${verb.noun === 'play' ? 'Play' : 'Watch'} saved`
+            : 'Changes saved',
+      });
       onOpenChange(false);
       onSaved?.(res);
     } catch (err) {
@@ -191,20 +203,10 @@ export function LogWatchSheet({ open, onOpenChange, target, mode, onSaved }: Log
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={
-        mode.kind === 'create'
-          ? `Log ${verb.past === 'Played' ? 'Play' : 'Watch'}`
-          : `Edit ${verb.past === 'Played' ? 'Play' : 'Watch'}`
-      }
+      title={mode.kind === 'create' ? `Log ${verb.noun}` : `Edit ${verb.noun}`}
       dirty={dirty && !pending}
       trailing={
-        <Button
-          variant="filled"
-          className="pill -mr-1 h-9 px-4 text-subheadline"
-          onClick={save}
-          loading={pending}
-          disabled={!form.watchedOn}
-        >
+        <Button variant="plain" className="-mr-3 font-semibold" onClick={save} loading={pending}>
           Save
         </Button>
       }
@@ -282,10 +284,10 @@ export function LogWatchSheet({ open, onOpenChange, target, mode, onSaved }: Log
           size="large"
           block
           loading={pending}
-          disabled={!form.watchedOn}
-          className="pill mt-1"
+          shape="pill"
+          className="mt-1"
         >
-          {mode.kind === 'create' ? 'Save Watch' : 'Save Changes'}
+          {mode.kind === 'create' ? `Save ${verb.noun}` : 'Save changes'}
         </Button>
       </form>
     </Sheet>

@@ -56,35 +56,35 @@ export function DiscoverScreen() {
     },
     {
       key: 'trending-movie',
-      title: 'Trending Movies',
+      title: 'Trending movies',
       subtitle: 'Movies everyone is watching this week',
       showUnder: ['movie'],
       items: onlyKind(d?.trending, 'movie'),
     },
     {
       key: 'trending-tv',
-      title: 'Trending TV Series',
+      title: 'Trending TV series',
       subtitle: 'Series everyone is watching this week',
       showUnder: ['tv'],
       items: onlyKind(d?.trending, 'tv'),
     },
     {
       key: 'popular-movie',
-      title: 'Popular Movies',
+      title: 'Popular movies',
       subtitle: 'Most popular movies this week',
       showUnder: ['all', 'movie'],
       items: d?.popularMovies,
     },
     {
       key: 'popular-tv',
-      title: 'Popular TV Series',
+      title: 'Popular TV series',
       subtitle: 'Series people keep coming back to',
       showUnder: ['all', 'tv'],
       items: d?.popularTv,
     },
     {
       key: 'trending-game',
-      title: 'Trending Games',
+      title: 'Trending games',
       subtitle: 'What people are playing right now',
       showUnder: ['all', 'game'],
       needsGames: true,
@@ -93,7 +93,7 @@ export function DiscoverScreen() {
     },
     {
       key: 'top-game',
-      title: 'Acclaimed Recent Games',
+      title: 'Acclaimed recent games',
       subtitle: 'Best rated releases of the past year',
       showUnder: ['all', 'game'],
       needsGames: true,
@@ -120,7 +120,7 @@ export function DiscoverScreen() {
       {discover.isError ? (
         <EmptyState
           icon={<SmileyMeh />}
-          title="Couldn't load Discover"
+          title="Couldn’t load Discover"
           message={
             discover.error instanceof ApiError ? discover.error.message : 'Please try again.'
           }

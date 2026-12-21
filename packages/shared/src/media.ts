@@ -38,6 +38,8 @@ export const SeasonSchema = z.object({
   airDate: z.string().nullable(),
   /** TMDB season 0 holds specials; flagged so the UI can label it. */
   isSpecials: z.boolean(),
+  /** People's rating of the season, null without votes. Absent on snapshots stored before it was. */
+  rating: z.number().min(0).max(10).nullable().optional(),
 });
 export type Season = z.infer<typeof SeasonSchema>;
 

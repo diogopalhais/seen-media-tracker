@@ -25,21 +25,23 @@ export function TabBar({ tabs, activeId, onSelect }: TabBarProps) {
       className={cn(
         'glass absolute inset-x-5 z-40 rounded-full',
         'bottom-[var(--tab-bar-offset)]',
-        'md:static md:inset-auto md:h-full md:w-64 md:shrink-0 md:rounded-none md:border-0 md:border-r md:border-separator md:bg-bg-grouped md:shadow-none md:[backdrop-filter:none] md:safe-top',
+        // Tablet widths keep the floating bar at phone width, centred; the sidebar takes over at lg.
+        'md:mx-auto md:max-w-md lg:mx-0 lg:max-w-none',
+        'lg:static lg:inset-auto lg:h-full lg:w-64 lg:shrink-0 lg:rounded-none lg:border-0 lg:border-r lg:border-separator lg:bg-bg-grouped lg:shadow-none lg:[backdrop-filter:none] lg:safe-top',
       )}
     >
-      <ul className="m-0 flex list-none p-1.5 md:flex-col md:gap-1 md:p-3 md:pt-6">
+      <ul className="m-0 flex list-none p-1.5 lg:flex-col lg:gap-1 lg:p-3 lg:pt-6">
         {tabs.map((tab) => {
           const active = tab.id === activeId;
           const IconCmp = tab.icon;
           return (
-            <li key={tab.id} className="flex-1 md:flex-none">
+            <li key={tab.id} className="flex-1 lg:flex-none">
               <button
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelect(tab, active)}
                 className={cn(
-                  'pressable flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200 md:h-11 md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3',
+                  'pressable flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3',
                   active ? 'bg-fill text-label' : 'text-label-secondary hover:text-label',
                 )}
               >
@@ -50,8 +52,8 @@ export function TabBar({ tabs, activeId, onSelect }: TabBarProps) {
                 />
                 <span
                   className={cn(
-                    'text-[0.6875rem] md:text-body',
-                    active ? 'font-semibold' : 'font-medium md:font-normal',
+                    'text-caption2 lg:text-body',
+                    active ? 'font-semibold' : 'font-medium lg:font-normal',
                   )}
                 >
                   {tab.label}

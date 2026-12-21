@@ -14,7 +14,7 @@ Planning artifacts (proposal, specs, design, tasks per change) live in `openspec
 
 - **Games too**: with IGDB credentials, search games, browse trending and acclaimed releases, log plays and rate them like anything else. Covers, platforms, developers and publishers come from IGDB.
 - **Steam play time**: connect your Steam account and your whole Steam history lands in the library on the first sync, then every hour of new play becomes a play session on the game, with total hours and last played.
-- **Library**: poster grid of everything you have seen, filter by type, sort by recent, title or rating. Series you follow surface in a "New & upcoming" shelf when an episode aired that you have not watched, or airs within two weeks.
+- **Library**: poster grid of everything you have seen, filter by type, sort by recent, title or rating. Two rows sit above it: "Continue watching" has the series you are in the middle of, with the next episode, a one-tap check and the air date once you are caught up; "New seasons" has series you finished that have another season out or premiering within two weeks.
 - **One-tap watched**: "Mark Watched" logs today; rating is optional and inline. Log again for rewatches, with date, season and a private note.
 - **Episode tracking**: tick episodes individually, "Watched up to here", mark a whole season, and a Continue Watching card that knows where you stopped. Unaired episodes cannot be marked.
 - **Where you stand**: for a series the Watched button reads "Continue S2 E5" when aired episodes are left, "Up to date" while you wait for the next one to air, and "Watched" only once the show is over. Season and whole-series logs count as watched episodes. Stop following a series you dropped and it leaves the shelf, loses its badge and never notifies again.
@@ -77,7 +77,7 @@ Useful scripts:
 | `pnpm test` | Vitest: shared unit tests, API integration tests (in-process PGlite), web component tests |
 | `pnpm build` | Builds shared, API bundle (`apps/api/dist`) and web (`apps/web/dist`) |
 | `pnpm --filter @seen/api db:generate` | Generate a new SQL migration after editing `apps/api/src/db/schema.ts` |
-| `pnpm --filter @seen/api backfill-seasons` | One-off after upgrading to the season-aware library: stores the season list on every series snapshot so "3 left" and "Up to date" show up immediately instead of after the lazy refresh |
+| `pnpm --filter @seen/api backfill-seasons` | One-off after upgrading: stores the season list and season ratings on every series snapshot that lacks them, so "3 left", "Up to date" and the ratings show up immediately instead of after the lazy refresh |
 
 ## Configuration
 
@@ -238,6 +238,7 @@ All routes are under `/api/v1`; errors are `{ "error": { "code", "message", "det
 | GET | `/library?type=&sort=recent|title|rating&cursor=&limit=` | Bearer | Library grid data |
 | GET | `/library/:id` | Bearer | Item with full history |
 | GET | `/library/releases` | Bearer | Series with a new unwatched episode (last 30 days) or an upcoming one (next 14 days), muted series excluded; refreshes stale snapshots of running series first |
+| GET | `/library/following` | Bearer | Followed series watched in the last 180 days that have a next aired episode; most recent activity or new episode first |
 | PATCH | `/library/:id` | Bearer | Follow or mute a series `{ muted }`: muted series get no release alerts and no notifications |
 | GET | `/steam/status` | Bearer | Steam account name, what is playing now, how many played games are linked, last sync |
 | POST | `/steam/sync` | Bearer | Record play time since the last sync as play sessions; a game seen for the first time brings its whole total, dated on its last-played day |

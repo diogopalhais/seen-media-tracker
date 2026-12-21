@@ -7,6 +7,8 @@ import {
   DiscoverResponseSchema,
   type EpisodeWatchesResponse,
   EpisodeWatchesResponseSchema,
+  type LibraryFollowingResponse,
+  LibraryFollowingResponseSchema,
   type LibraryItemDetail,
   LibraryItemDetailSchema,
   type LibraryListResponse,
@@ -113,7 +115,9 @@ async function request<T>(path: string, opts: RequestOptions<T> = {}): Promise<T
     throw new ApiError(
       0,
       offline ? 'offline' : 'network_error',
-      offline ? "You're offline" : 'Could not reach the server',
+      offline
+        ? 'You’re offline. Try again when you’re back online.'
+        : 'Couldn’t reach Seen. Check your connection and try again.',
     );
   }
 
@@ -131,7 +135,7 @@ async function request<T>(path: string, opts: RequestOptions<T> = {}): Promise<T
     throw new ApiError(
       res.status,
       parsed?.error.code ?? 'internal_error',
-      parsed?.error.message ?? `Request failed (${res.status})`,
+      parsed?.error.message ?? 'Seen had a problem. Try again in a moment.',
       parsed?.error.details ?? [],
     );
   }
@@ -141,7 +145,11 @@ async function request<T>(path: string, opts: RequestOptions<T> = {}): Promise<T
   if (!schema) return json as T;
   const result = schema.safeParse(json);
   if (!result.success)
-    throw new ApiError(res.status, 'bad_response', 'Unexpected response from the server');
+    throw new ApiError(
+      res.status,
+      'bad_response',
+      'Seen sent a reply this app could not read. Reload the app and try again.',
+    );
   return result.data;
 }
 
@@ -195,6 +203,10 @@ export const api = {
   libraryReleases: () =>
     request<LibraryReleasesResponse>('/api/v1/library/releases', {
       schema: LibraryReleasesResponseSchema,
+    }),
+  libraryFollowing: () =>
+    request<LibraryFollowingResponse>('/api/v1/library/following', {
+      schema: LibraryFollowingResponseSchema,
     }),
   updateLibraryItem: (id: string, body: UpdateLibraryItemRequest) =>
     request<LibraryItemDetail>(`/api/v1/library/${id}`, {

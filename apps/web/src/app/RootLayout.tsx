@@ -1,8 +1,17 @@
 import { Compass, FilmStrip, Gear, MagnifyingGlass } from '@phosphor-icons/react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { type Location, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Banner } from '../components/ui/Banner.js';
+import { PaneActiveContext } from '../components/ui/NavBar.js';
 import { TabBar, type TabDefinition } from '../components/ui/TabBar.js';
+import { Toaster } from '../components/ui/Toaster.js';
 import { useIsAuthenticated } from '../lib/auth.js';
 import { recordVisit } from '../lib/history-log.js';
 import { useOnline } from '../lib/online.js';
@@ -77,7 +86,9 @@ function TabPane({
   const paneRef = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   const lastKey = useRef<string>('');
+  const lastPath = useRef<string>('');
   const key = 'key' in location ? location.key : location.pathname;
+  const path = location.pathname + ('search' in location ? location.search : '');
 
   useLayoutEffect(() => {
     const el = paneRef.current;
@@ -85,10 +96,12 @@ function TabPane({
     if (lastKey.current && lastKey.current !== key)
       positions.current.set(lastKey.current, el.scrollTop);
     if (lastKey.current !== key) {
-      el.scrollTop = positions.current.get(key) ?? 0;
+      // Returning to a tab navigates to the address it already shows, under a new key: stay put.
+      if (lastPath.current !== path) el.scrollTop = positions.current.get(key) ?? 0;
       lastKey.current = key;
+      lastPath.current = path;
     }
-  }, [key]);
+  }, [key, path]);
 
   return (
     <div
@@ -98,10 +111,12 @@ function TabPane({
       aria-label={tab.label}
       aria-hidden={!active}
       inert={!active}
-      className="absolute inset-0 overflow-y-auto overscroll-contain no-scrollbar bg-bg-grouped"
+      className="absolute inset-0 overflow-y-auto overscroll-contain no-scrollbar bg-bg-grouped scroll-pt-[calc(3.25rem+env(safe-area-inset-top,0px))]"
       style={active ? undefined : { visibility: 'hidden', pointerEvents: 'none' }}
     >
-      <Routes location={location}>{TAB_ROUTES[tab.id]}</Routes>
+      <PaneActiveContext.Provider value={active}>
+        <Routes location={location}>{TAB_ROUTES[tab.id]}</Routes>
+      </PaneActiveContext.Provider>
     </div>
   );
 }
@@ -137,7 +152,7 @@ export function RootLayout() {
 
   if (!activeTab) {
     return (
-      <div className="relative flex h-full md:flex-row">
+      <div className="relative flex h-full lg:flex-row">
         <TabBar tabs={TABS} activeId="" onSelect={onSelect} />
         <main className="relative min-w-0 flex-1 overflow-y-auto">
           <NotFoundScreen />
@@ -147,13 +162,18 @@ export function RootLayout() {
   }
 
   return (
-    <div className="relative flex h-full md:flex-row">
+    <div className="relative flex h-full lg:flex-row">
       <TabBar tabs={TABS} activeId={activeTab.id} onSelect={onSelect} />
-      <main className="relative min-w-0 flex-1">
+      {/* Offline: the banner floats above the tab bar, where it covers only scrollable content, and
+          --banner-space adds its height to each screen's bottom padding so nothing stays behind it. */}
+      <main
+        className="relative min-w-0 flex-1"
+        style={online ? undefined : ({ '--banner-space': '3.5rem' } as CSSProperties)}
+      >
         {!online && (
-          <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top,0px)] z-50 md:left-64">
-            <Banner tone="offline" className="pointer-events-auto mx-auto max-w-md">
-              You're offline. Showing what was saved on this device.
+          <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--tab-bar-offset)+3.75rem+0.5rem)] z-30 flex justify-center lg:bottom-4">
+            <Banner tone="offline" className="pointer-events-auto max-w-md flex-1">
+              You’re offline. Showing what was saved on this device.
             </Banner>
           </div>
         )}
@@ -169,6 +189,7 @@ export function RootLayout() {
             }
           />
         ))}
+        <Toaster />
       </main>
     </div>
   );

@@ -211,6 +211,7 @@ export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
         airDate: season.airDate,
         posterUrl: tmdbPosterUrl(season.posterPath),
         episodeCount: season.episodes.length,
+        rating: season.rating ?? null,
         episodes: season.episodes
           .slice()
           .sort((a, b) => a.episodeNumber - b.episodeNumber)

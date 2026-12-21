@@ -30,8 +30,8 @@ describe('Sheet', () => {
     const alert = await screen.findByRole('alertdialog', { name: 'Discard changes?' });
     expect(alert).toBeInTheDocument();
     // Cancel is the safe default action and is focused first.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Keep Editing' })).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Keep Editing' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(screen.getByRole('dialog', { name: 'Edit Watch' })).toBeInTheDocument();
 

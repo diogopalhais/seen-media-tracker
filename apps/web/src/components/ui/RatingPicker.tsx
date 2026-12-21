@@ -1,6 +1,7 @@
 import { RATING_MAX, RATING_MIN } from '@seen/shared';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 import { cn } from '../../lib/cn.js';
+import { RatingRing } from './Media.js';
 
 export interface RatingPickerProps {
   value: number | null;
@@ -70,18 +71,18 @@ export function RatingPicker({
   return (
     <div className="flex flex-col gap-1 py-1.5">
       <div className={cn('flex items-baseline justify-between', compact && 'visually-hidden')}>
-        <span
-          id={`${id}-label`}
-          className="text-footnote font-semibold uppercase tracking-[0.05em] text-label-secondary"
-        >
+        <span id={`${id}-label`} className="text-footnote font-semibold caps text-label-secondary">
           {label}
         </span>
         <span className="flex items-center gap-1 text-subheadline font-semibold tabular-nums text-label">
-          <span aria-hidden="true">
+          <span aria-hidden="true" className="flex items-center gap-1.5">
             {value === null ? (
-              <span className="font-normal text-label-tertiary">Not rated</span>
+              <span className="font-normal text-label-secondary">Not rated</span>
             ) : (
-              `${value}/${RATING_MAX}`
+              <>
+                <RatingRing value={(value / RATING_MAX) * 10} size={16} />
+                {value}
+              </>
             )}
           </span>
           <button
@@ -123,12 +124,11 @@ export function RatingPicker({
                 onKeyDown={(e) => onKeyDown(e, v)}
                 onClick={() => select(checked ? null : v)}
                 className={cn(
-                  'hit-target pressable rounded-xl border text-body font-semibold tabular-nums transition-colors duration-150',
+                  'hit-target pressable [--press-scale:0.92] rounded-xl border text-body font-semibold tabular-nums',
                   highlighted
-                    ? 'bg-tint border-tint text-tint-contrast'
+                    ? 'bg-tint-fill border-tint-fill text-tint-contrast'
                     : 'bg-bg-grouped-secondary border-card-border text-label',
                   checked && 'ring-2 ring-tint/40 ring-offset-2 ring-offset-bg-grouped',
-                  disabled && 'opacity-40',
                 )}
               >
                 {v}

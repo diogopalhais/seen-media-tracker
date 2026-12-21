@@ -35,3 +35,18 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
     </div>
   );
 }
+
+/** Shaped like TitleHero (backdrop, centred poster, title, meta, action), so nothing moves when it loads. */
+export function HeroSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="aspect-[4/3] max-h-80 w-full sm:aspect-[16/9]" />
+      <div className="safe-x relative -mt-44 flex flex-col items-center">
+        <Skeleton className="aspect-[2/3] w-36 rounded-card sm:w-40" />
+        <Skeleton className="mt-5 h-8 w-48" />
+        <Skeleton className="mt-2 h-4 w-40" />
+        <Skeleton className="mt-6 h-12 w-full max-w-md rounded-full" />
+      </div>
+    </div>
+  );
+}

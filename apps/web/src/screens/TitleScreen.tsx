@@ -1,5 +1,5 @@
 import { ArrowSquareOut, SmileyMeh } from '@phosphor-icons/react';
-import { MediaTypeSchema } from '@seen/shared';
+import { MediaTypeSchema, watchVerb } from '@seen/shared';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CastRow } from '../components/CastRow.js';
 import { FollowRow } from '../components/FollowRow.js';
@@ -11,7 +11,7 @@ import { Button } from '../components/ui/Button.js';
 import { InsetGroupedList, Row } from '../components/ui/InsetGroupedList.js';
 import { EmptyState } from '../components/ui/Media.js';
 import { Screen } from '../components/ui/NavBar.js';
-import { Skeleton } from '../components/ui/Skeleton.js';
+import { HeroSkeleton } from '../components/ui/Skeleton.js';
 import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
 import { useBack } from '../lib/nav.js';
@@ -41,10 +41,10 @@ export function TitleScreen() {
   if (!valid || query.isError) {
     const notFound = !valid || (query.error instanceof ApiError && query.error.status === 404);
     return (
-      <Screen title="Not Found" onBack={back} backLabel={backLabel} animate>
+      <Screen title="Not found" onBack={back} backLabel={backLabel} animate>
         <EmptyState
           icon={<SmileyMeh />}
-          title={notFound ? "This title doesn't exist" : "Couldn't load this title"}
+          title={notFound ? 'This title doesn’t exist' : 'Couldn’t load this title'}
           message={
             notFound
               ? 'Check the link or search again.'
@@ -69,14 +69,8 @@ export function TitleScreen() {
   const t = query.data;
   if (!t) {
     return (
-      <Screen title=" " onBack={back} backLabel={backLabel} animate>
-        <div className="safe-x flex gap-2 py-2">
-          <Skeleton className="aspect-[2/3] w-28 rounded-card" />
-          <div className="flex flex-1 flex-col gap-1 pt-1">
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        </div>
+      <Screen title=" " onBack={back} backLabel={backLabel} transparent animate>
+        <HeroSkeleton />
       </Screen>
     );
   }
@@ -118,6 +112,7 @@ export function TitleScreen() {
         <>
           {libraryItem.data && (
             <ContinueWatchingCard
+              itemId={libraryItem.data.item.id}
               tmdbId={t.tmdbId}
               standing={standing}
               basePath={`${base}/tv/${t.tmdbId}`}
@@ -151,12 +146,12 @@ export function TitleScreen() {
         {t.inLibrary && t.libraryItemId && (
           <Row
             label="View in Library"
-            detail="Your watch history and notes"
-            onPress={() => navigate(`/library/${t.libraryItemId}`)}
+            detail={`Your ${watchVerb(t.mediaType).noun} history and notes`}
+            to={`/library/${t.libraryItemId}`}
           />
         )}
         <Row
-          label="View on TMDB"
+          label={t.mediaType === 'game' ? 'View on IGDB' : 'View on TMDB'}
           href={t.tmdbUrl}
           external
           icon={<ArrowSquareOut className="size-5" aria-hidden="true" />}

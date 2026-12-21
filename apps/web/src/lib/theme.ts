@@ -45,7 +45,13 @@ export function setThemePreference(pref: ThemePreference): void {
   } catch {
     // Storage unavailable; the in-page attribute still applies for this session.
   }
+  // Flip every colour at once: without this, controls with colour transitions fade while the rest snaps.
+  const freeze = document.createElement('style');
+  freeze.textContent = '*,*::before,*::after{transition:none!important}';
+  document.head.appendChild(freeze);
   applyTheme(pref);
+  void document.body.offsetHeight; // commit the new colours before transitions come back
+  requestAnimationFrame(() => requestAnimationFrame(() => freeze.remove()));
   for (const l of listeners) l();
 }
 

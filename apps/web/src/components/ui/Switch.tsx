@@ -17,12 +17,15 @@ export function Switch({ checked, onChange, disabled, busy, ...rest }: SwitchPro
       aria-checked={checked}
       aria-busy={busy || undefined}
       aria-label={rest['aria-label']}
-      disabled={disabled || busy}
-      onClick={() => onChange(!checked)}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
+      onClick={() => {
+        if (!busy) onChange(!checked);
+      }}
       className={cn(
-        'relative inline-flex h-[31px] w-[51px] shrink-0 cursor-pointer items-center rounded-full border-0 p-0 transition-colors duration-200',
-        checked ? 'bg-success' : 'bg-fill',
-        (disabled || busy) && 'cursor-default opacity-50',
+        'relative inline-flex before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[""] h-[31px] w-[51px] shrink-0 cursor-pointer items-center rounded-full border-0 p-0 transition-colors duration-200',
+        // Off is a mid grey, not a faint fill: the track must stand out 3:1 from the card.
+        disabled ? 'cursor-default bg-fill' : checked ? 'bg-success' : 'bg-label-tertiary',
       )}
     >
       <span

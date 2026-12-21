@@ -1,3 +1,4 @@
+import { BlossomCarousel } from '@blossom-carousel/react';
 import { User } from '@phosphor-icons/react';
 import type { PersonCredit } from '@seen/shared';
 import { useState } from 'react';
@@ -6,7 +7,7 @@ function Headshot({ person }: { person: PersonCredit }) {
   const [failed, setFailed] = useState(false);
   const show = person.profileUrl && !failed;
   return (
-    <span className="flex size-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill text-label-tertiary ring-1 ring-black/5 dark:ring-white/5">
+    <span className="flex size-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill text-label-tertiary outline outline-1 -outline-offset-1 outline-(--image-outline)">
       {show ? (
         <img
           src={person.profileUrl ?? undefined}
@@ -28,10 +29,11 @@ export function CastRow({ cast }: { cast: PersonCredit[] }) {
   if (cast.length === 0) return null;
   return (
     <section className="mt-5" aria-label="Cast">
-      <h3 className="safe-x m-0 mb-2 px-2 text-footnote font-normal uppercase tracking-wide text-label-secondary">
-        Cast
-      </h3>
-      <ul className="no-scrollbar m-0 flex list-none gap-3 overflow-x-auto px-margin py-1 md:px-[var(--spacing-margin-wide)]">
+      <h3 className="safe-x m-0 mb-2 text-footnote font-normal caps text-label-secondary">Cast</h3>
+      <BlossomCarousel
+        as="ul"
+        className="no-scrollbar m-0 flex list-none gap-3 overflow-x-auto px-margin py-1 md:px-[var(--spacing-margin-wide)]"
+      >
         {cast.map((p) => (
           <li
             key={p.tmdbId}
@@ -48,7 +50,7 @@ export function CastRow({ cast }: { cast: PersonCredit[] }) {
             )}
           </li>
         ))}
-      </ul>
+      </BlossomCarousel>
     </section>
   );
 }
