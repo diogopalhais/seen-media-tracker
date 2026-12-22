@@ -406,6 +406,13 @@
       fade-in 150ms 300ms backwards;
     border-radius: var(--radius-control);
   }
+  /* For skeletons that include real boxes: the whole group waits as single skeletons do. */
+  .skeleton-delay {
+    animation: fade-in 150ms 300ms backwards;
+  }
+  .skeleton-delay .skeleton {
+    animation: shimmer 1.4s linear infinite;
+  }
   .visually-hidden {
     position: absolute;
     width: 1px;

@@ -19,6 +19,31 @@ export function PosterGridSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
+/** Shaped like the Continue watching and New seasons rows above the library grid. */
+export function LibraryShelvesSkeleton() {
+  return (
+    <div className="skeleton-delay overflow-hidden" aria-hidden="true">
+      <Skeleton className="mx-margin mb-3 h-6 w-44 md:mx-[var(--spacing-margin-wide)]" />
+      <div className="mb-6 flex gap-3 px-margin md:px-[var(--spacing-margin-wide)]">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[6.875rem] w-[18.5rem] shrink-0 rounded-list" />
+        ))}
+      </div>
+      <Skeleton className="mx-margin mb-3 h-6 w-32 md:mx-[var(--spacing-margin-wide)]" />
+      <div className="mb-6 flex gap-3 px-margin md:px-[var(--spacing-margin-wide)]">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <div key={i} className="w-36 shrink-0">
+            <Skeleton className="aspect-[2/3] w-full rounded-card" />
+            <Skeleton className="mt-2 h-3.5 w-4/5" />
+            <Skeleton className="mt-1.5 h-3 w-full" />
+            <Skeleton className="mt-1.5 h-3 w-1/2" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-3 p-margin" aria-hidden="true">

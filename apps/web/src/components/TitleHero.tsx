@@ -3,7 +3,9 @@ import { type ReactNode, useState } from 'react';
 import { cn } from '../lib/cn.js';
 import { formatRuntime, formatSeasons } from '../lib/format.js';
 import { mediaKind } from '../lib/mediaKinds.js';
+import type { TitlePreview } from '../lib/preview.js';
 import { Backdrop, Poster, RatingRing } from './ui/Media.js';
+import { Skeleton } from './ui/Skeleton.js';
 
 export interface TitleHeroProps {
   title: string;
@@ -22,6 +24,28 @@ export interface TitleHeroProps {
   platforms?: { name: string }[] | undefined;
   /** Pill actions rendered under the meta line. */
   actions?: ReactNode;
+  /** Only what the card showed is known: hold the place of everything else. */
+  loading?: boolean;
+}
+
+/** The page of a title while its details load, from what the tapped card already showed. */
+export function TitleHeroPreview({ preview }: { preview: TitlePreview }) {
+  return (
+    <TitleHero
+      title={preview.title}
+      mediaType={preview.mediaType}
+      releaseYear={preview.releaseYear}
+      runtimeMinutes={null}
+      numberOfSeasons={null}
+      genres={[]}
+      posterUrl={preview.posterUrl}
+      backdropUrl={null}
+      overview=""
+      tmdbRating={{ average: null, count: 0 }}
+      ownerRating={null}
+      loading
+    />
+  );
 }
 
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
@@ -62,7 +86,7 @@ export function TitleHero(p: TitleHeroProps) {
 
   return (
     <div className="pb-2">
-      <Backdrop src={p.backdropUrl} ambientSrc={p.posterUrl} layout="hero">
+      <Backdrop src={p.backdropUrl} ambientSrc={p.posterUrl} layout="hero" pending={p.loading}>
         <div className="flex w-full flex-col items-center text-center">
           <Poster
             src={p.posterUrl}
@@ -87,10 +111,25 @@ export function TitleHero(p: TitleHeroProps) {
               ))}
             </ul>
           )}
+          {p.loading && (
+            <>
+              <Skeleton className="mt-3 h-[1.625rem] w-40 rounded-full" />
+              <Skeleton className="mt-5 h-12 w-full max-w-md rounded-full" />
+              <Skeleton className="mt-2 h-4 w-44" />
+            </>
+          )}
           {p.actions && <div className="mt-5 flex w-full justify-center">{p.actions}</div>}
         </div>
       </Backdrop>
 
+      {p.loading && (
+        <div className="safe-x mt-7 flex max-w-[48ch] flex-col gap-3" aria-hidden="true">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      )}
       {p.overview && (
         <div className="safe-x mt-5">
           <p

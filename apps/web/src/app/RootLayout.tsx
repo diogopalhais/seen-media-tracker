@@ -1,4 +1,5 @@
 import { Compass, FilmStrip, Gear, MagnifyingGlass } from '@phosphor-icons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
   type ReactNode,
@@ -15,6 +16,7 @@ import { Toaster } from '../components/ui/Toaster.js';
 import { useIsAuthenticated } from '../lib/auth.js';
 import { recordVisit } from '../lib/history-log.js';
 import { useOnline } from '../lib/online.js';
+import { prefetchPage } from '../lib/preview.js';
 import { syncPushSubscription } from '../lib/push.js';
 import { DiscoverScreen } from '../screens/DiscoverScreen.js';
 import { LibraryItemScreen } from '../screens/LibraryItemScreen.js';
@@ -154,6 +156,7 @@ function TabPane({
 
 export function RootLayout() {
   const location = useLocation();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
   const activeTab = tabFor(location.pathname);
@@ -199,6 +202,10 @@ export function RootLayout() {
           --banner-space adds its height to each screen's bottom padding so nothing stays behind it. */}
       <main
         className="relative min-w-0 flex-1"
+        onPointerDown={(e) => {
+          const link = (e.target as Element).closest('a');
+          if (link?.origin === window.location.origin) prefetchPage(qc, link.pathname);
+        }}
         style={online ? undefined : ({ '--banner-space': '3.5rem' } as CSSProperties)}
       >
         {!online && (

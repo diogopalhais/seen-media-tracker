@@ -18,7 +18,7 @@ import { EmptyState, MediaTypeGlyph, Poster } from '../components/ui/Media.js';
 import { MediaCardText } from '../components/ui/MediaCardText.js';
 import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
-import { PosterGridSkeleton } from '../components/ui/Skeleton.js';
+import { LibraryShelvesSkeleton, PosterGridSkeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
 import { type GridEntry, groupGames } from '../lib/groupGames.js';
 import { homeShelves } from '../lib/homeShelves.js';
@@ -146,6 +146,7 @@ export function LibraryScreen() {
       )}
 
       {/* Episode shelves belong to series: shown for All and for the TV filter. */}
+      {showSeries && waiting && <LibraryShelvesSkeleton />}
       {showSeries && !waiting && (
         <>
           <ContinueShelf items={shelves.continuing} updatedAt={following.dataUpdatedAt} />
@@ -153,7 +154,7 @@ export function LibraryScreen() {
         </>
       )}
 
-      {entries.length > 0 && !waiting && (
+      {(entries.length > 0 || query.isPending || waiting) && (
         <ShelfHeader title={libraryTitle(filters.type)} subtitle={GRID_SUBTITLE[filters.sort]} />
       )}
       <div className="safe-x pt-1">
