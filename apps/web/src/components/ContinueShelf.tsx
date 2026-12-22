@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../lib/cn.js';
 import { formatRelativeDate } from '../lib/format.js';
+import { posterKey } from '../lib/preview.js';
 import { episodePath, useTrackEpisodes } from '../lib/trackEpisodes.js';
 import { MarkWatchedButton, useConfirmHold } from './MarkWatchedButton.js';
 import { ProgressBar } from './Progress.js';
@@ -62,6 +63,7 @@ function ContinueCard({
       >
         <Poster
           src={item.posterUrl}
+          shared={posterKey(item)}
           alt=""
           decorative
           className="w-14 shrink-0"

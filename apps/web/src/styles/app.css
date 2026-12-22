@@ -391,9 +391,6 @@
     opacity: 0.7;
     scale: var(--press-scale, 0.985);
   }
-  .screen-enter {
-    animation: screen-in var(--duration-screen) var(--ease-ios) both;
-  }
   .fade-enter {
     animation: fade-in var(--duration-screen) var(--ease-ios) both;
   }
@@ -489,14 +486,82 @@
   }
 }
 
-@keyframes screen-in {
+/* Page transitions (lib/pageTransition.ts). Only the page moves; the tab bar and toasts stay. */
+[data-nav] main {
+  view-transition-name: page;
+}
+[data-nav] nav[aria-label="Main"] {
+  view-transition-name: tab-bar;
+}
+[data-nav] .toast {
+  view-transition-name: toast;
+}
+::view-transition {
+  /* Taps during the animation reach the new page. */
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--duration-screen);
+  animation-timing-function: var(--ease-ios);
+}
+::view-transition-old(root),
+::view-transition-old(tab-bar) {
+  display: none;
+}
+::view-transition-new(root),
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+::view-transition-group(page) {
+  overflow: clip;
+}
+::view-transition-old(page) {
+  animation: page-out 120ms var(--ease-ios) both;
+}
+::view-transition-new(page) {
+  animation: page-in 260ms 40ms var(--ease-ios) both;
+}
+[data-nav="back"]::view-transition-old(page),
+[data-nav="back"]::view-transition-new(page) {
+  --page-shift: -1;
+}
+::view-transition-group(poster) {
+  z-index: 1;
+}
+/* A snapshot loses the blur behind glass, so its box draws the blur instead. */
+::view-transition-group(tab-bar),
+::view-transition-group(toast) {
+  z-index: 2;
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-radius: 999px;
+}
+::view-transition-group(toast) {
+  border-radius: 1rem;
+}
+@media (min-width: 64rem) {
+  ::view-transition-group(tab-bar) {
+    border-radius: 0;
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--page-shift, 1) * -16px));
+  }
+}
+@keyframes page-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(calc(var(--page-shift, 1) * 32px));
   }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page) {
+    animation-name: fade-out;
+  }
+  ::view-transition-new(page) {
+    animation-name: fade-in;
   }
 }
 /* Bottom sheet: transform/opacity only, GPU friendly. Exit animations run via data-state. */
@@ -693,11 +758,9 @@
   .sheet-panel,
   .alert-overlay,
   .alert-panel,
-  .screen-enter,
   .fade-enter {
     animation-duration: 200ms !important;
   }
-  .screen-enter,
   .alert-panel[data-state="open"],
   .sheet-panel[data-state="open"] {
     animation-name: fade-in !important;

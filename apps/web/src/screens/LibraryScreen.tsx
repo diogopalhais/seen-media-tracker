@@ -23,6 +23,7 @@ import { ApiError } from '../lib/api.js';
 import { type GridEntry, groupGames } from '../lib/groupGames.js';
 import { homeShelves } from '../lib/homeShelves.js';
 import { libraryTitle, MEDIA_KINDS } from '../lib/mediaKinds.js';
+import { posterKey } from '../lib/preview.js';
 import {
   useGamesEnabled,
   useLibraryFollowingQuery,
@@ -220,6 +221,7 @@ export function LibraryScreen() {
                     <div className="relative">
                       <Poster
                         src={item.posterUrl}
+                        shared={posterKey(item)}
                         alt={item.title}
                         decorative
                         className="shadow-[var(--shadow-poster)]"

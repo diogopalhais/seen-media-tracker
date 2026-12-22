@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { cn } from '../lib/cn.js';
 import { formatRuntime, formatSeasons } from '../lib/format.js';
 import { mediaKind } from '../lib/mediaKinds.js';
-import type { TitlePreview } from '../lib/preview.js';
+import { posterKey, type TitlePreview } from '../lib/preview.js';
 import { Backdrop, Poster, RatingRing } from './ui/Media.js';
 import { Skeleton } from './ui/Skeleton.js';
 
@@ -22,6 +22,8 @@ export interface TitleHeroProps {
   ownerRating: number | null;
   /** Games: platforms, shown in the meta line where movies show runtime. */
   platforms?: { name: string }[] | undefined;
+  /** Names the poster, so it can travel from the card that opened the page. */
+  poster?: string;
   /** Pill actions rendered under the meta line. */
   actions?: ReactNode;
   /** Only what the card showed is known: hold the place of everything else. */
@@ -43,6 +45,7 @@ export function TitleHeroPreview({ preview }: { preview: TitlePreview }) {
       overview=""
       tmdbRating={{ average: null, count: 0 }}
       ownerRating={null}
+      poster={posterKey(preview)}
       loading
     />
   );
@@ -90,6 +93,8 @@ export function TitleHero(p: TitleHeroProps) {
         <div className="flex w-full flex-col items-center text-center">
           <Poster
             src={p.posterUrl}
+            shared={p.poster}
+            hero
             alt={p.title}
             decorative
             className="w-36 shadow-[var(--shadow-poster)] sm:w-40"

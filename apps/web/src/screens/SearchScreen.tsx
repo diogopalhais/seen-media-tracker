@@ -13,6 +13,7 @@ import { ListSkeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
 import { plural } from '../lib/format.js';
 import { MEDIA_KINDS } from '../lib/mediaKinds.js';
+import { posterKey } from '../lib/preview.js';
 import { useGamesEnabled, useSearchQuery } from '../lib/queries.js';
 
 const DEBOUNCE_MS = 400;
@@ -193,6 +194,7 @@ function ResultList({ results, label }: { results: SearchResult[]; label: string
           >
             <Poster
               src={r.posterUrl}
+              shared={posterKey(r)}
               alt={r.title}
               decorative
               radius="rounded-xl"

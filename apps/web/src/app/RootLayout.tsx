@@ -16,6 +16,7 @@ import { Toaster } from '../components/ui/Toaster.js';
 import { useIsAuthenticated } from '../lib/auth.js';
 import { recordVisit } from '../lib/history-log.js';
 import { useOnline } from '../lib/online.js';
+import { usePageTransition } from '../lib/pageTransition.js';
 import { prefetchPage } from '../lib/preview.js';
 import { syncPushSubscription } from '../lib/push.js';
 import { DiscoverScreen } from '../screens/DiscoverScreen.js';
@@ -155,7 +156,8 @@ function TabPane({
 }
 
 export function RootLayout() {
-  const location = useLocation();
+  const target = useLocation();
+  const location = usePageTransition(target);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();

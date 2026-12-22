@@ -76,6 +76,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/web/src/styles/app.css"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnknownTypeSelector": "off"
+          }
+        }
+      }
     }
   ],
   "css": {
