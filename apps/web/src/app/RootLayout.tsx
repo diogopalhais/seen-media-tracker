@@ -11,6 +11,7 @@ import {
 import { type Location, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Banner } from '../components/ui/Banner.js';
 import { PaneActiveContext } from '../components/ui/NavBar.js';
+import { PullToRefresh } from '../components/ui/PullToRefresh.js';
 import { TabBar, type TabDefinition } from '../components/ui/TabBar.js';
 import { Toaster } from '../components/ui/Toaster.js';
 import { useIsAuthenticated } from '../lib/auth.js';
@@ -151,6 +152,7 @@ function TabPane({
       <PaneActiveContext.Provider value={active}>
         <Routes location={location}>{TAB_ROUTES[tab.id]}</Routes>
       </PaneActiveContext.Provider>
+      <PullToRefresh paneRef={paneRef} pathname={location.pathname} />
     </div>
   );
 }
