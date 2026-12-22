@@ -17,11 +17,12 @@ import { AlertDialog } from '../components/ui/AlertDialog.js';
 import { Button } from '../components/ui/Button.js';
 import { AudienceRating, EmptyState, Poster } from '../components/ui/Media.js';
 import { Screen } from '../components/ui/NavBar.js';
-import { ListSkeleton, Skeleton } from '../components/ui/Skeleton.js';
+import { Skeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { formatDate, formatRuntime, plural, seasonAiring } from '../lib/format.js';
 import { useBack } from '../lib/nav.js';
+import { usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useSeasonQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 import { episodePath, useTrackEpisodes } from '../lib/trackEpisodes.js';
@@ -41,7 +42,11 @@ export function SeasonScreen() {
   // Under the Library tab the item id is in the URL; under Search it comes from the title's membership.
   const itemId = params.itemId ?? titleForId.data?.libraryItemId ?? undefined;
   const item = useLibraryItemQuery(itemId);
-  const tmdbId = paramTmdbId ?? item.data?.item.tmdbId;
+  const preview = usePreview(
+    itemId ? { id: itemId } : paramTmdbId ? { mediaType: 'tv', tmdbId: paramTmdbId } : undefined,
+  );
+  // The card that was tapped already knows the id, so the season loads without waiting for the item.
+  const tmdbId = paramTmdbId ?? item.data?.item.tmdbId ?? preview?.tmdbId;
   const validSeason = Number.isInteger(seasonNumber) && seasonNumber >= 0;
   const validId = tmdbId !== undefined && Number.isInteger(tmdbId) && tmdbId > 0;
   const tabRoot = useLocation().pathname.startsWith('/discover') ? '/discover' : '/search';
@@ -99,14 +104,14 @@ export function SeasonScreen() {
     row.querySelector<HTMLElement>('[role="checkbox"]')?.focus({ preventScroll: true });
   }, [loaded, seasonNumber, linkedEpisode]);
 
-  const seriesTitle = title.data?.title ?? item.data?.item.title ?? '';
+  const seriesTitle = title.data?.title ?? preview?.title ?? '';
   const failed = !validSeason || (params.itemId && item.isError) || season.isError;
 
   if (failed) {
     const err = season.error ?? item.error;
     const notFound = !validSeason || (err instanceof ApiError && err.status === 404);
     return (
-      <Screen title="Season" onBack={back} backLabel={seriesTitle || 'Back'} animate>
+      <Screen title="Season" onBack={back} backLabel={seriesTitle || 'Back'}>
         <EmptyState
           icon={<SmileyMeh />}
           title={notFound ? 'This season doesn’t exist' : 'Couldn’t load this season'}
@@ -146,7 +151,9 @@ export function SeasonScreen() {
     ? s.seasonNumber === 0
       ? 'Specials'
       : s.name || `Season ${s.seasonNumber}`
-    : ' ';
+    : seasonNumber === 0
+      ? 'Specials'
+      : `Season ${seasonNumber}`;
 
   const seasonWatches = watches.filter((w) => w.seasonNumber === seasonNumber);
   /** Marks the aired episodes in the list that are not ticked yet. */
@@ -170,36 +177,26 @@ export function SeasonScreen() {
   const nextSeason = nextUp && nextUp.seasonNumber > seasonNumber && allWatched ? nextUp : null;
 
   return (
-    <Screen title={screenTitle} onBack={back} backLabel={seriesTitle || 'Back'} animate>
-      {!s ? (
-        <>
-          <div className="safe-x flex gap-4 pt-4">
-            <Skeleton className="aspect-[2/3] w-24 rounded-card" />
-            <div className="flex flex-1 flex-col gap-2 pt-1">
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-4 w-1/2" />
-            </div>
-          </div>
-          <ListSkeleton rows={6} />
-        </>
-      ) : (
-        <>
-          <div className="safe-x flex gap-4 pt-4">
-            <Poster
-              src={s.posterUrl ?? title.data?.posterUrl ?? null}
-              alt={`${seriesTitle} ${screenTitle}`}
-              className="w-24 shrink-0 shadow-[var(--shadow-poster)]"
-            />
-            <div className="flex min-w-0 flex-1 flex-col justify-end gap-1 pb-1">
-              <p className="m-0 text-footnote font-semibold caps text-label-secondary">
-                <Link
-                  to={parentPath}
-                  className="relative text-inherit no-underline underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:underline"
-                >
-                  {seriesTitle}
-                </Link>
-              </p>
-              <h2 className="display m-0 text-title2 leading-tight">{screenTitle}</h2>
+    <Screen title={screenTitle} onBack={back} backLabel={seriesTitle || 'Back'}>
+      {/* One header for both states: the poster stays the same element while the season loads. */}
+      <div className="safe-x flex gap-4 pt-4">
+        <Poster
+          src={s?.posterUrl ?? title.data?.posterUrl ?? preview?.posterUrl ?? null}
+          alt={`${seriesTitle} ${screenTitle}`}
+          className="w-24 shrink-0 shadow-[var(--shadow-poster)]"
+        />
+        <div className="flex min-w-0 flex-1 flex-col justify-end gap-1 pb-1">
+          <p className="m-0 text-footnote font-semibold caps text-label-secondary">
+            <Link
+              to={parentPath}
+              className="relative text-inherit no-underline underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-[''] hover:underline"
+            >
+              {seriesTitle}
+            </Link>
+          </p>
+          <h2 className="display m-0 text-title2 leading-tight">{screenTitle}</h2>
+          {s ? (
+            <>
               <div className="flex flex-wrap items-center gap-x-2.5 text-footnote tabular-nums text-label-secondary">
                 <span>
                   {[
@@ -216,8 +213,20 @@ export function SeasonScreen() {
                 total={aired.length}
                 unaired={(s?.episodes.length ?? 0) - aired.length}
               />
-            </div>
-          </div>
+            </>
+          ) : (
+            <>
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="mt-1 h-3 w-full" />
+              <Skeleton className="mt-0.5 h-3 w-2/5" />
+            </>
+          )}
+        </div>
+      </div>
+      {!s ? (
+        <SeasonSkeleton />
+      ) : (
+        <div className="fade-enter">
           {s.overview && (
             <div className="safe-x mt-4">
               <p className="m-0 max-w-[48ch] text-callout leading-relaxed text-label">
@@ -330,7 +339,7 @@ export function SeasonScreen() {
               onSaved={(res) => navigate(`/library/${res.item.id}`)}
             />
           )}
-        </>
+        </div>
       )}
     </Screen>
   );
@@ -359,6 +368,33 @@ function targetFrom(t: TitleDetails, _s: SeasonDetails) {
  * Episode row: wide still, bold title, muted date, "S1, E1 · 42m", two-line synopsis, and a check
  * circle. Tapping the row expands the synopsis and reveals "Watched up to here".
  */
+/** The buttons and episode rows of a season, in the sizes they load in. */
+function SeasonSkeleton() {
+  return (
+    <div className="skeleton-delay safe-x" aria-hidden="true">
+      <div className="mt-5 flex gap-2">
+        <Skeleton className="h-12 flex-1 rounded-full" />
+        <Skeleton className="h-12 flex-1 rounded-full" />
+      </div>
+      <div className="card mt-12">
+        {Array.from({ length: 6 }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder list
+          <div key={i} className="flex items-start gap-3 py-3 pr-4 pl-4">
+            <Skeleton className="aspect-video w-20 shrink-0 rounded-xl sm:w-28" />
+            <div className="flex flex-1 flex-col gap-2 pt-1">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3 w-2/5" />
+              <Skeleton className="h-3 w-11/12" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <Skeleton className="size-7 shrink-0 rounded-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function EpisodeRow({
   episode,
   seasonNumber,

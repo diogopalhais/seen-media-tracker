@@ -174,6 +174,7 @@ export function Backdrop({
   src,
   ambientSrc,
   layout = 'row',
+  pending = false,
   children,
 }: {
   src: string | null;
@@ -181,6 +182,8 @@ export function Backdrop({
   ambientSrc?: string | null;
   /** `row`: poster beside text pulled over the backdrop's edge. `hero`: centred content over a taller fade. */
   layout?: 'row' | 'hero';
+  /** The backdrop is still loading: keep its place, so the content does not move when it arrives. */
+  pending?: boolean | undefined;
   children: React.ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
@@ -194,10 +197,11 @@ export function Backdrop({
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-bg-grouped" />
         </div>
       )}
+      {pending && !show && <div className="aspect-[4/3] max-h-80 w-full sm:aspect-[16/9]" />}
       {show && (
         <div
           className={cn(
-            'relative w-full overflow-hidden',
+            'fade-enter relative w-full overflow-hidden',
             layout === 'row' && 'grain',
             layout === 'hero'
               ? 'aspect-[4/3] max-h-80 sm:aspect-[16/9] [mask-image:linear-gradient(to_bottom,black_35%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_35%,transparent_100%)]'
@@ -224,7 +228,7 @@ export function Backdrop({
         className={cn(
           'relative safe-x',
           layout === 'hero'
-            ? show
+            ? show || pending
               ? '-mt-44'
               : 'pt-6'
             : cn('flex gap-4', show ? '-mt-20' : 'pt-6'),

@@ -7,7 +7,7 @@ import { FollowRow } from '../components/FollowRow.js';
 import { ContinueWatchingCard } from '../components/Progress.js';
 import { SeasonsList } from '../components/SeasonsList.js';
 import { TitleDetailsList } from '../components/TitleDetailsList.js';
-import { TitleHero } from '../components/TitleHero.js';
+import { TitleHero, TitleHeroPreview } from '../components/TitleHero.js';
 import { AlertDialog } from '../components/ui/AlertDialog.js';
 import { Banner } from '../components/ui/Banner.js';
 import { Button } from '../components/ui/Button.js';
@@ -19,6 +19,7 @@ import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
 import { formatDate, formatRelativeDate, plural, seasonLabel } from '../lib/format.js';
 import { useBack } from '../lib/nav.js';
+import { usePreview } from '../lib/preview.js';
 import { useDeleteWatchMutation, useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 import { LogWatchSheet, type SheetMode } from './LogWatchSheet.js';
@@ -28,6 +29,7 @@ export function LibraryItemScreen() {
   const back = useBack('/library');
   const navigate = useNavigate();
   const query = useLibraryItemQuery(itemId);
+  const preview = usePreview(itemId ? { id: itemId } : undefined);
   const deleteWatch = useDeleteWatchMutation();
   const [sheet, setSheet] = useState<{ open: boolean; mode: SheetMode }>({
     open: false,
@@ -73,8 +75,8 @@ export function LibraryItemScreen() {
 
   if (query.isPending) {
     return (
-      <Screen title=" " onBack={back} backLabel="Library" transparent animate>
-        <HeroSkeleton />
+      <Screen title={preview?.title ?? ' '} onBack={back} backLabel="Library" transparent>
+        {preview ? <TitleHeroPreview preview={preview} /> : <HeroSkeleton />}
       </Screen>
     );
   }
@@ -82,7 +84,7 @@ export function LibraryItemScreen() {
   if (query.isError || !detail || !item) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (
-      <Screen title="Not available" onBack={back} backLabel="Library" animate>
+      <Screen title="Not available" onBack={back} backLabel="Library">
         <EmptyState
           icon={<Trash />}
           title={notFound ? 'This title is no longer in your library' : 'Couldn’t load this title'}
@@ -108,7 +110,7 @@ export function LibraryItemScreen() {
   }
 
   return (
-    <Screen title={item.title} onBack={back} backLabel="Library" transparent animate>
+    <Screen title={item.title} onBack={back} backLabel="Library" transparent>
       <TitleHero
         title={item.title}
         originalTitle={item.originalTitle}

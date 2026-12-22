@@ -6,7 +6,7 @@ import { FollowRow } from '../components/FollowRow.js';
 import { ContinueWatchingCard } from '../components/Progress.js';
 import { SeasonsList } from '../components/SeasonsList.js';
 import { TitleDetailsList } from '../components/TitleDetailsList.js';
-import { TitleHero } from '../components/TitleHero.js';
+import { TitleHero, TitleHeroPreview } from '../components/TitleHero.js';
 import { Button } from '../components/ui/Button.js';
 import { InsetGroupedList, Row } from '../components/ui/InsetGroupedList.js';
 import { EmptyState } from '../components/ui/Media.js';
@@ -15,6 +15,7 @@ import { HeroSkeleton } from '../components/ui/Skeleton.js';
 import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
 import { useBack } from '../lib/nav.js';
+import { usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 
@@ -28,6 +29,7 @@ export function TitleScreen() {
   const back = useBack(base);
   const navigate = useNavigate();
   const query = useTitleQuery(valid ? mediaType.data : undefined, valid ? tmdbId : undefined);
+  const preview = usePreview(valid ? { mediaType: mediaType.data, tmdbId } : undefined);
   const libraryItem = useLibraryItemQuery(query.data?.libraryItemId ?? undefined);
   const standing = useSeriesStanding({
     tmdbId: query.data?.tmdbId,
@@ -41,7 +43,7 @@ export function TitleScreen() {
   if (!valid || query.isError) {
     const notFound = !valid || (query.error instanceof ApiError && query.error.status === 404);
     return (
-      <Screen title="Not found" onBack={back} backLabel={backLabel} animate>
+      <Screen title="Not found" onBack={back} backLabel={backLabel}>
         <EmptyState
           icon={<SmileyMeh />}
           title={notFound ? 'This title doesn’t exist' : 'Couldn’t load this title'}
@@ -69,14 +71,14 @@ export function TitleScreen() {
   const t = query.data;
   if (!t) {
     return (
-      <Screen title=" " onBack={back} backLabel={backLabel} transparent animate>
-        <HeroSkeleton />
+      <Screen title={preview?.title ?? ' '} onBack={back} backLabel={backLabel} transparent>
+        {preview ? <TitleHeroPreview preview={preview} /> : <HeroSkeleton />}
       </Screen>
     );
   }
 
   return (
-    <Screen title={t.title} onBack={back} backLabel={backLabel} transparent animate>
+    <Screen title={t.title} onBack={back} backLabel={backLabel} transparent>
       <TitleHero
         title={t.title}
         originalTitle={t.originalTitle}
