@@ -1,5 +1,5 @@
 # Cloudflare Worker serving the built web app as static assets (Pages is now part of Workers).
-# Deploy: `pnpm deploy:web` (see README). The custom domain, its DNS record and certificate are
+# Deploy: `pnpm deploy:web` (see docs/deployment.md). The custom domain, its DNS record and certificate are
 # created by `wrangler deploy` from the route below.
 name = "seen"
 compatibility_date = "2026-09-01"
