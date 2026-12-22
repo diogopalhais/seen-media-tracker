@@ -69,6 +69,12 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+interface ScrollState {
+  top: number;
+  /** Sideways position of each shelf, by its label. */
+  shelves: Map<string, number>;
+}
+
 /**
  * Every tab keeps its own route tree mounted at the last location it showed, so switching tabs and
  * back restores the screen and its scroll position. Inactive panes are hidden with visibility (not
@@ -84,23 +90,48 @@ function TabPane({
   location: Location | { pathname: string };
 }) {
   const paneRef = useRef<HTMLDivElement>(null);
-  const positions = useRef(new Map<string, number>());
+  const positions = useRef(new Map<string, ScrollState>());
   const lastKey = useRef<string>('');
   const lastPath = useRef<string>('');
   const key = 'key' in location ? location.key : location.pathname;
   const path = location.pathname + ('search' in location ? location.search : '');
 
-  useLayoutEffect(() => {
+  // Record positions while scrolling: once the next screen has rendered, a shorter page has already
+  // cut the old position off, and the shelves of the old screen are gone.
+  useEffect(() => {
     const el = paneRef.current;
     if (!el) return;
-    if (lastKey.current && lastKey.current !== key)
-      positions.current.set(lastKey.current, el.scrollTop);
-    if (lastKey.current !== key) {
+    const read = (e: Event) => {
+      const target = e.target as HTMLElement;
+      const state = positions.current.get(lastKey.current) ?? { top: 0, shelves: new Map() };
+      if (target === el) state.top = el.scrollTop;
+      else {
+        const shelf = target.closest?.('section')?.getAttribute('aria-label');
+        if (shelf) state.shelves.set(shelf, target.scrollLeft);
+      }
+      positions.current.set(lastKey.current, state);
+    };
+    el.addEventListener('scroll', read, { passive: true, capture: true });
+    return () => el.removeEventListener('scroll', read, { capture: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = paneRef.current;
+    if (!el || lastKey.current === key) return;
+    if (lastPath.current === path) {
       // Returning to a tab navigates to the address it already shows, under a new key: stay put.
-      if (lastPath.current !== path) el.scrollTop = positions.current.get(key) ?? 0;
-      lastKey.current = key;
-      lastPath.current = path;
+      const kept = positions.current.get(lastKey.current);
+      if (kept) positions.current.set(key, kept);
+    } else {
+      const saved = positions.current.get(key);
+      for (const [label, left] of saved?.shelves ?? []) {
+        const shelf = el.querySelector(`section[aria-label="${CSS.escape(label)}"] > ul`);
+        if (shelf) shelf.scrollLeft = left;
+      }
+      el.scrollTop = saved?.top ?? 0;
     }
+    lastKey.current = key;
+    lastPath.current = path;
   }, [key, path]);
 
   return (

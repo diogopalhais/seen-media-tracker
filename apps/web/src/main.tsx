@@ -17,6 +17,8 @@ const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: true,
       staleTime: 30_000,
+      // Back shows the list as it was, without loading it again, for as long as it is kept.
+      gcTime: 30 * 60_000,
     },
     mutations: { networkMode: 'offlineFirst', retry: 0 },
   },
