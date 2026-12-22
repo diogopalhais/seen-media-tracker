@@ -99,6 +99,10 @@ export interface PosterProps {
   radius?: string;
   /** Hide from assistive tech where the title is already read next to the poster (cards, hero). */
   decorative?: boolean;
+  /** Names the title (`posterKey`), so the poster can travel between a card and its page. */
+  shared?: string | undefined;
+  /** The poster at the top of a title or season page. */
+  hero?: boolean;
 }
 
 /** 2:3 poster with a placeholder while loading and when TMDB has no artwork (or offline). */
@@ -108,11 +112,15 @@ export function Poster({
   className,
   radius = 'rounded-card',
   decorative = false,
+  shared,
+  hero = false,
 }: PosterProps) {
   const [failed, setFailed] = useState(false);
   const showImage = src && !failed;
   return (
     <div
+      data-poster={shared}
+      data-hero={hero || undefined}
       aria-hidden={decorative || undefined}
       className={cn(
         'relative aspect-[2/3] overflow-hidden bg-fill outline outline-1 -outline-offset-1 outline-(--image-outline)',
@@ -124,8 +132,8 @@ export function Poster({
         <img
           src={src}
           alt={alt}
-          loading="lazy"
-          decoding="async"
+          loading={hero ? 'eager' : 'lazy'}
+          decoding={hero ? 'sync' : 'async'}
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"
         />

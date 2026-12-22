@@ -19,7 +19,7 @@ import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
 import { formatDate, formatRelativeDate, plural, seasonLabel } from '../lib/format.js';
 import { useBack } from '../lib/nav.js';
-import { usePreview } from '../lib/preview.js';
+import { posterKey, usePreview } from '../lib/preview.js';
 import { useDeleteWatchMutation, useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 import { LogWatchSheet, type SheetMode } from './LogWatchSheet.js';
@@ -120,6 +120,7 @@ export function LibraryItemScreen() {
         numberOfSeasons={item.numberOfSeasons}
         genres={item.genres}
         posterUrl={item.posterUrl}
+        poster={posterKey(item)}
         backdropUrl={item.backdropUrl}
         overview={item.overview}
         tmdbRating={item.tmdbRating}

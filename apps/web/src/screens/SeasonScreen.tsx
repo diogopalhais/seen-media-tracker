@@ -22,7 +22,7 @@ import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { formatDate, formatRuntime, plural, seasonAiring } from '../lib/format.js';
 import { useBack } from '../lib/nav.js';
-import { usePreview } from '../lib/preview.js';
+import { posterKey, usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useSeasonQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 import { episodePath, useTrackEpisodes } from '../lib/trackEpisodes.js';
@@ -183,6 +183,8 @@ export function SeasonScreen() {
         <Poster
           src={s?.posterUrl ?? title.data?.posterUrl ?? preview?.posterUrl ?? null}
           alt={`${seriesTitle} ${screenTitle}`}
+          shared={tmdbId ? posterKey({ mediaType: 'tv', tmdbId }) : undefined}
+          hero
           className="w-24 shrink-0 shadow-[var(--shadow-poster)]"
         />
         <div className="flex min-w-0 flex-1 flex-col justify-end gap-1 pb-1">

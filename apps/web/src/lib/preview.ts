@@ -49,6 +49,10 @@ export function usePreview(ref: PreviewRef | undefined): TitlePreview | undefine
   return ref && findPreview(qc, ref);
 }
 
+/** Names a poster, so it can travel between a card and the page it opens. */
+export const posterKey = (t: { mediaType: MediaType; tmdbId: number }) =>
+  `${t.mediaType}-${t.tmdbId}`;
+
 /**
  * Starts loading the page behind a link when the finger or button goes down, about 100ms before the
  * click. Responses that are still fresh are not requested again.

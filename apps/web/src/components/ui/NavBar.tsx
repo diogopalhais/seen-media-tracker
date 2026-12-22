@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigationType } from 'react-router';
 import { cn } from '../../lib/cn.js';
 
 export interface ScreenProps {
@@ -24,7 +23,6 @@ export interface ScreenProps {
   transparent?: boolean;
   children: ReactNode;
   className?: string;
-  animate?: boolean;
 }
 
 /** Whether the tab pane holding a screen is the visible one. Screens outside a pane count as active. */
@@ -67,14 +65,11 @@ export function Screen({
   transparent = false,
   children,
   className,
-  animate,
 }: ScreenProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [collapsed, setCollapsed] = useState(!large && !transparent);
   const active = useContext(PaneActiveContext);
-  // Back (POP) restores a screen that was already there: no slide in from the right.
-  const pushed = useNavigationType() !== 'POP';
 
   // Name the page after the visible screen, so tabs, history and screen readers say where you are.
   useEffect(() => {
@@ -110,7 +105,7 @@ export function Screen({
   const showTitle = collapsed || (!large && !transparent);
 
   return (
-    <div className={cn('flex min-h-full flex-col', animate && pushed && 'screen-enter', className)}>
+    <div className={cn('flex min-h-full flex-col', className)}>
       <header
         className={cn(
           'sticky top-0 z-30 safe-top transition-[box-shadow,background-color] duration-200',

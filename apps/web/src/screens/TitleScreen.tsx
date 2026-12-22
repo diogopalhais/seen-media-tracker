@@ -15,7 +15,7 @@ import { HeroSkeleton } from '../components/ui/Skeleton.js';
 import { WatchActions } from '../components/WatchActions.js';
 import { ApiError } from '../lib/api.js';
 import { useBack } from '../lib/nav.js';
-import { usePreview } from '../lib/preview.js';
+import { posterKey, usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
 
@@ -88,6 +88,7 @@ export function TitleScreen() {
         numberOfSeasons={t.numberOfSeasons}
         genres={t.genres}
         posterUrl={t.posterUrl}
+        poster={posterKey(t)}
         backdropUrl={t.backdropUrl}
         overview={t.overview}
         tmdbRating={t.tmdbRating}

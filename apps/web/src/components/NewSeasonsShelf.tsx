@@ -2,6 +2,7 @@ import { BlossomCarousel } from '@blossom-carousel/react';
 import { type LibraryItemSummary, todayLocalDateString } from '@seen/shared';
 import { Link } from 'react-router';
 import { seasonsToWatch } from '../lib/homeShelves.js';
+import { posterKey } from '../lib/preview.js';
 import { episodePath } from '../lib/trackEpisodes.js';
 import { AudienceRating, Poster } from './ui/Media.js';
 import { ShelfHeader } from './ui/PosterRow.js';
@@ -34,7 +35,7 @@ export function NewSeasonsShelf({
                 to={next ? episodePath(base, next) : base}
                 className="pressable poster-hover flex flex-col gap-1.5 rounded-card no-underline"
               >
-                <Poster src={item.posterUrl} alt={item.title} decorative />
+                <Poster src={item.posterUrl} shared={posterKey(item)} alt={item.title} decorative />
                 <span className="flex flex-col">
                   <span
                     className="truncate text-footnote font-semibold text-label"

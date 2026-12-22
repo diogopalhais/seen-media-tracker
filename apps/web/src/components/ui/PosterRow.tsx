@@ -2,6 +2,7 @@ import { BlossomCarousel } from '@blossom-carousel/react';
 import { CheckCircle } from '@phosphor-icons/react';
 import type { SearchResult } from '@seen/shared';
 import { Link } from 'react-router';
+import { posterKey } from '../../lib/preview.js';
 import { MediaTypeGlyph, Poster } from './Media.js';
 import { MediaCardText } from './MediaCardText.js';
 import { Skeleton } from './Skeleton.js';
@@ -62,6 +63,7 @@ export function PosterRow({
                   <div className="relative">
                     <Poster
                       src={r.posterUrl}
+                      shared={posterKey(r)}
                       alt={r.title}
                       decorative
                       className="shadow-[var(--shadow-poster)]"
