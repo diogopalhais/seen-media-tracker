@@ -1,13 +1,5 @@
 import { BlossomCarousel } from '@blossom-carousel/react';
-import {
-  CalendarBlank,
-  CalendarDots,
-  Fire,
-  type Icon,
-  Scales,
-  ShareNetwork,
-  Sparkle,
-} from '@phosphor-icons/react';
+import { CalendarDots, type Icon, ShareNetwork, Sparkle } from '@phosphor-icons/react';
 import {
   formatPlaytime,
   todayLocalDateString,
@@ -24,31 +16,20 @@ import { Backdrop, EmptyState, Poster, RatingBadge } from '../components/ui/Medi
 import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
+import { WrappedSign } from '../components/WrappedSign.js';
+import { WrappedStamps } from '../components/WrappedStamps.js';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
-import { formatDayMonth, plural } from '../lib/format.js';
+import { plural } from '../lib/format.js';
 import { MEDIA_KINDS } from '../lib/mediaKinds.js';
 import { useBack } from '../lib/nav.js';
 import { posterKey } from '../lib/preview.js';
 import { useWrappedQuery } from '../lib/queries.js';
 import { yearCovers, yearSummary } from '../lib/wrappedImage.js';
+import { MONTHS } from '../lib/wrappedSlides.js';
+import { stampsFor } from '../lib/wrappedStory.js';
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** The owner's year in numbers: totals, favourites, months, most watched and habits. */
+/** The owner's year in numbers: totals, sign, favourites, months and habits. */
 export function WrappedScreen() {
   const params = WrappedParamsSchema.safeParse(useParams());
   const today = todayLocalDateString();
@@ -108,7 +89,7 @@ export function WrappedScreen() {
               />
             </div>
           ) : (
-            <YearInNumbers data={data} first={data.first} today={today} />
+            <YearInNumbers data={data} today={today} />
           )}
           <OtherYears years={data.years} current={year} />
         </div>
@@ -120,15 +101,7 @@ export function WrappedScreen() {
   );
 }
 
-function YearInNumbers({
-  data,
-  first,
-  today,
-}: {
-  data: WrappedResponse;
-  first: WrappedTitle;
-  today: string;
-}) {
+function YearInNumbers({ data, today }: { data: WrappedResponse; today: string }) {
   const { totals, year } = data;
   const covers = yearCovers(data);
 
@@ -183,11 +156,13 @@ function YearInNumbers({
           />
         </div>
 
+        {data.sign && <WrappedSign data={data} id={data.sign.id} />}
+
         {data.favourites.length > 0 && <Favourites titles={data.favourites} />}
 
         <MonthChart months={data.months} />
 
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:gap-0">
+        <div className="grid grid-cols-1 gap-10 md:-mb-10 md:grid-cols-2 md:gap-0">
           {data.topSeries.length > 0 && (
             <TopList
               title="Most watched series"
@@ -203,8 +178,9 @@ function YearInNumbers({
             />
           )}
           {data.genres.length > 0 && <Genres genres={data.genres} />}
-          <Moments data={data} first={first} />
         </div>
+
+        <WrappedStamps stamps={stampsFor(data)} />
       </div>
     </>
   );
@@ -340,12 +316,10 @@ function TitleRow({
   title,
   detail,
   lead,
-  note,
 }: {
   title: WrappedTitle;
   detail: ReactNode;
   lead?: ReactNode;
-  note?: ReactNode;
 }) {
   return (
     <li className="not-first:border-t not-first:border-separator">
@@ -363,7 +337,6 @@ function TitleRow({
           className="w-9 shrink-0"
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          {note && <span className="text-footnote text-label-secondary">{note}</span>}
           <span className="truncate text-subheadline font-semibold text-label" title={title.title}>
             {title.title}
           </span>
@@ -409,7 +382,7 @@ function TopList({
 function Genres({ genres }: { genres: WrappedResponse['genres'] }) {
   const max = genres[0]?.titles ?? 1;
   return (
-    <section aria-label="Top genres" className="md:mb-10">
+    <section aria-label="Top genres" className="md:mb-10 md:last:odd:col-span-2">
       <ShelfHeader title="Top genres" />
       <div className="safe-x">
         <ul className="card m-0 flex list-none flex-col gap-4 p-4">
@@ -436,54 +409,10 @@ function Genres({ genres }: { genres: WrappedResponse['genres'] }) {
   );
 }
 
-function Moments({ data, first }: { data: WrappedResponse; first: WrappedTitle }) {
-  const { streak, disagreement } = data;
-  const icon = (I: Icon) => (
-    <I weight="fill" className="size-5 shrink-0 text-label-secondary" aria-hidden="true" />
-  );
-  return (
-    <section aria-label="Moments" className="md:mb-10">
-      <ShelfHeader title="Moments" />
-      <div className="safe-x">
-        <ul className="card m-0 list-none overflow-hidden p-0">
-          <TitleRow
-            title={first}
-            lead={icon(CalendarBlank)}
-            note="First of the year"
-            detail={formatDayMonth(first.firstOn)}
-          />
-          {disagreement && (
-            <TitleRow
-              title={disagreement}
-              lead={icon(Scales)}
-              note="Where you disagreed most"
-              detail={`You ${disagreement.rating}, people ${disagreement.tmdbRating.average?.toFixed(1)}`}
-            />
-          )}
-          {streak && (
-            <li className="border-t border-separator flex min-h-[4.5rem] items-center gap-3 px-4 py-2">
-              {icon(Fire)}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-footnote text-label-secondary">Longest streak</span>
-                <span className="text-subheadline font-semibold">
-                  {plural(streak.days, 'day')} in a row
-                </span>
-                <span className="text-footnote text-label-secondary">
-                  {formatDayMonth(streak.from)} – {formatDayMonth(streak.to)}
-                </span>
-              </span>
-            </li>
-          )}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 function OtherYears({ years, current }: { years: number[]; current: number }) {
   if (!years.some((y) => y !== current)) return null;
   return (
-    <nav aria-label="Other years" className="mx-auto mt-10 max-w-4xl md:mt-0">
+    <nav aria-label="Other years" className="mx-auto mt-10 max-w-4xl">
       <ShelfHeader title="Other years" />
       <ul className="safe-x m-0 flex list-none flex-wrap gap-2">
         {years

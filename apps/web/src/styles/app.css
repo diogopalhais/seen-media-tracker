@@ -684,6 +684,20 @@
     scale: 0.7;
   }
 }
+/* A sign of the yearly wrapped: each line grows from one star to the next, once. */
+.constellation line {
+  stroke: rgb(255 255 255 / 0.45);
+  stroke-width: 0.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 400ms var(--ease-ios);
+}
+.constellation[data-drawn="true"] line {
+  stroke-dashoffset: 0;
+}
+.constellation circle {
+  fill: #fff;
+}
 /* The episode a Continue link opened: tinted on arrival, then fades to its normal background. */
 .episode-arrival {
   animation: episode-arrival 1600ms ease-out backwards;
