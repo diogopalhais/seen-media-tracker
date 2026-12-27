@@ -1,7 +1,7 @@
 import type { WrappedResponse, WrappedTitle } from '@seen/shared';
 import { describe, expect, it } from 'vitest';
 import { slidesFor } from './wrappedSlides.js';
-import { SIGNS, signReason, stampsFor } from './wrappedStory.js';
+import { stampsFor } from './wrappedStory.js';
 
 const title: WrappedTitle = {
   id: 'i1',
@@ -30,13 +30,13 @@ const year: WrappedResponse = {
   },
   months: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   favourites: [],
+  topMovies: [],
   topSeries: [title],
   topGames: [],
   genres: [],
   first: null,
   streak: null,
   disagreement: null,
-  sign: null,
   habits: null,
 };
 const habits = {
@@ -49,23 +49,6 @@ const habits = {
   genres: 0,
 };
 const ids = (data: WrappedResponse) => stampsFor(data).map((s) => s.id);
-
-describe('signs', () => {
-  it('join only stars that exist', () => {
-    for (const { stars, lines } of Object.values(SIGNS))
-      for (const [a, b] of lines) {
-        expect(stars[a]).toBeDefined();
-        expect(stars[b]).toBeDefined();
-      }
-  });
-
-  it('say how far the year is from the usual', () => {
-    const of = (ratio: number) => signReason({ ...year, sign: { id: 'sport', titles: 8, ratio } });
-    expect(of(7.3)).toBe('Sport and racing: 7 times the usual share.');
-    expect(of(1.3)).toBe('Sport and racing: 1.3 times the usual share.');
-    expect(of(1)).toBe('Sport and racing: 8 titles this year.');
-  });
-});
 
 describe('stamps', () => {
   it('are given only for habits the year shows', () => {
@@ -81,10 +64,25 @@ describe('stamps', () => {
 });
 
 describe('slides', () => {
+  const ids = (data: WrappedResponse) => slidesFor(data).map((s) => s.id);
+
   it('leave out what the year has too little data for', () => {
-    expect(slidesFor(year).map((s) => s.id)).toEqual(['summary', 'ticket', 'receipt']);
-    expect(slidesFor({ ...year, topSeries: [title, title, title] }).map((s) => s.id)).toContain(
-      'series',
-    );
+    expect(ids({ ...year, topSeries: [] })).toEqual(['summary', 'total']);
+  });
+
+  it('give movies, shows and games one each', () => {
+    const movie: WrappedTitle = { ...title, mediaType: 'movie' };
+    const game: WrappedTitle = { ...title, mediaType: 'game', minutes: 60 };
+    expect(ids({ ...year, topMovies: [movie], topGames: [game] })).toEqual([
+      'summary',
+      'movies',
+      'shows',
+      'games',
+      'total',
+    ]);
+  });
+
+  it('use the favourites of a kind that has no list', () => {
+    expect(ids({ ...year, topSeries: [], favourites: [title] })).toContain('shows');
   });
 });

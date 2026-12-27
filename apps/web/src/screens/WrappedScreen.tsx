@@ -16,7 +16,6 @@ import { Backdrop, EmptyState, Poster, RatingBadge } from '../components/ui/Medi
 import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
-import { WrappedSign } from '../components/WrappedSign.js';
 import { WrappedStamps } from '../components/WrappedStamps.js';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
@@ -29,7 +28,7 @@ import { yearCovers, yearSummary } from '../lib/wrappedImage.js';
 import { MONTHS } from '../lib/wrappedSlides.js';
 import { stampsFor } from '../lib/wrappedStory.js';
 
-/** The owner's year in numbers: totals, sign, favourites, months and habits. */
+/** The owner's year in numbers: totals, favourites, months and habits. */
 export function WrappedScreen() {
   const params = WrappedParamsSchema.safeParse(useParams());
   const today = todayLocalDateString();
@@ -145,7 +144,7 @@ function YearInNumbers({ data, today }: { data: WrappedResponse; today: string }
               icon={MEDIA_KINDS.game.icon}
               iconClass="text-kind-game"
               value={totals.playMinutes > 0 ? formatPlaytime(totals.playMinutes) : totals.games}
-              label={totals.playMinutes > 0 ? 'of recorded play' : 'games'}
+              label={totals.playMinutes > 0 ? 'on Steam' : 'games'}
             />
           )}
           <Stat
@@ -155,8 +154,6 @@ function YearInNumbers({ data, today }: { data: WrappedResponse; today: string }
             label={totals.days === 1 ? 'active day' : 'active days'}
           />
         </div>
-
-        {data.sign && <WrappedSign data={data} id={data.sign.id} />}
 
         {data.favourites.length > 0 && <Favourites titles={data.favourites} />}
 

@@ -1,5 +1,4 @@
 import {
-  type Genre,
   mediaPosterUrl,
   type Season,
   toTmdbRating,
@@ -7,7 +6,6 @@ import {
   WRAPPED_LIST_LIMIT,
   type WrappedHabits,
   type WrappedResponse,
-  type WrappedSign,
   type WrappedTitle,
 } from '@seen/shared';
 import { asc, between, inArray, sql } from 'drizzle-orm';
@@ -22,6 +20,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_DISAGREEMENT = 2;
+const UNRATED = 5.5;
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 
@@ -52,36 +51,6 @@ function longestStreak(days: string[]): WrappedResponse['streak'] {
       best = { days: length, from: from as string, to: day };
   });
   return best;
-}
-
-const SIGN_GENRES: Record<WrappedSign, readonly string[]> = {
-  sport: ['Sport', 'Racing'],
-  crime: ['Crime', 'Mystery', 'Thriller'],
-  space: ['Science Fiction', 'Sci-Fi & Fantasy', 'Fantasy'],
-  heart: ['Drama', 'Romance', 'Music'],
-  laughs: ['Comedy', 'Family', 'Animation'],
-  action: ['Action', 'Adventure', 'Action & Adventure', 'War', 'Western', 'Shooter'],
-  dark: ['Horror'],
-  real: ['Documentary', 'History', 'Reality'],
-};
-/** A sign needs this many titles, and this share of the year, so one odd title does not decide it. */
-const SIGN_MIN_TITLES = 3;
-const SIGN_MIN_SHARE = 0.08;
-
-/**
- * The kind of title that grew most against the whole library. Comparing with the owner's own habits,
- * not counting titles, keeps the sign from being Drama every year.
- */
-function signOf(year: Genre[][], library: Genre[][]): WrappedResponse['sign'] {
-  const count = (titles: Genre[][], names: readonly string[]) =>
-    titles.filter((genres) => genres.some((g) => names.includes(g.name))).length;
-  const candidates = (Object.keys(SIGN_GENRES) as WrappedSign[]).flatMap((id) => {
-    const titles = count(year, SIGN_GENRES[id]);
-    if (titles < SIGN_MIN_TITLES || titles < year.length * SIGN_MIN_SHARE) return [];
-    const usual = count(library, SIGN_GENRES[id]) / library.length;
-    return { id, titles, ratio: Math.round((titles / year.length / usual) * 10) / 10 };
-  });
-  return candidates.sort((a, b) => b.ratio - a.ratio || b.titles - a.titles)[0] ?? null;
 }
 
 const BINGE_MIN = 4;
@@ -130,9 +99,9 @@ export class WrappedService {
       ...plays.map((p) => ({ itemId: p.mediaItemId, on: p.playedOn, at: p.createdAt })),
     ].sort((a, b) => a.on.localeCompare(b.on) || a.at.getTime() - b.at.getTime());
     const ids = [...new Set(events.map((e) => e.itemId))];
-    const [items, tickedSeasons, library] =
+    const [items, tickedSeasons] =
       ids.length === 0
-        ? [[], [], []]
+        ? [[], []]
         : await Promise.all([
             this.db.select().from(mediaItems).where(inArray(mediaItems.id, ids)),
             this.db
@@ -144,7 +113,6 @@ export class WrappedService {
               .from(episodeWatches)
               .where(inArray(episodeWatches.mediaItemId, ids))
               .groupBy(episodeWatches.mediaItemId, episodeWatches.seasonNumber),
-            this.db.select({ genres: mediaItems.genres }).from(mediaItems),
           ]);
     const itemById = new Map(items.map((i) => [i.id, i]));
 
@@ -197,6 +165,14 @@ export class WrappedService {
         firstOn: firstOn.get(id) as string,
       };
     });
+    // Titles without a rating come after those the owner liked, and before those they did not.
+    const best = titles
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.rating ?? UNRATED) - (a.rating ?? UNRATED) ||
+          (b.tmdbRating.average ?? 0) - (a.tmdbRating.average ?? 0),
+      );
     const rated = titles.filter((t) => t.rating !== null);
     const gap = (t: WrappedTitle) =>
       t.rating === null || t.tmdbRating.average === null
@@ -262,14 +238,8 @@ export class WrappedService {
         days: days.length,
       },
       months: months.map((m) => m.size),
-      favourites: rated
-        .slice()
-        .sort(
-          (a, b) =>
-            (b.rating ?? 0) - (a.rating ?? 0) ||
-            (b.tmdbRating.average ?? 0) - (a.tmdbRating.average ?? 0),
-        )
-        .slice(0, WRAPPED_FAVOURITES_LIMIT),
+      favourites: best.filter((t) => t.rating !== null).slice(0, WRAPPED_FAVOURITES_LIMIT),
+      topMovies: best.filter((t) => t.mediaType === 'movie').slice(0, WRAPPED_LIST_LIMIT),
       topSeries: titles
         .filter((t) => t.episodes > 0)
         .sort((a, b) => b.episodes - a.episodes)
@@ -286,10 +256,6 @@ export class WrappedService {
       streak: longestStreak(days),
       disagreement:
         rated.filter((t) => gap(t) >= MIN_DISAGREEMENT).sort((a, b) => gap(b) - gap(a))[0] ?? null,
-      sign: signOf(
-        items.map((i) => i.genres),
-        library.map((i) => i.genres),
-      ),
       habits: titles.length > 0 ? habits : null,
     };
   }

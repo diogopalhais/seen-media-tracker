@@ -28,19 +28,6 @@ export const WrappedTitleSchema = z.object({
 });
 export type WrappedTitle = z.infer<typeof WrappedTitleSchema>;
 
-/** What a year leans towards. Each one gathers related genres from TMDB and IGDB. */
-export const WrappedSignSchema = z.enum([
-  'sport',
-  'crime',
-  'space',
-  'heart',
-  'laughs',
-  'action',
-  'dark',
-  'real',
-]);
-export type WrappedSign = z.infer<typeof WrappedSignSchema>;
-
 /** Facts about how the owner watches. Each is null when the year has too little to say so. */
 export const WrappedHabitsSchema = z.object({
   /** Average distance from the people's rating: negative for a strict year. */
@@ -84,6 +71,8 @@ export const WrappedResponseSchema = z.object({
   /** Distinct titles with activity in each month, January first. */
   months: z.array(z.number().int().min(0)).length(12),
   favourites: z.array(WrappedTitleSchema),
+  /** Those the owner liked most, then those without a rating, then the rest. */
+  topMovies: z.array(WrappedTitleSchema).default([]),
   topSeries: z.array(WrappedTitleSchema),
   topGames: z.array(WrappedTitleSchema),
   genres: z.array(z.object({ name: z.string(), titles: z.number().int().min(1) })),
@@ -93,19 +82,7 @@ export const WrappedResponseSchema = z.object({
   streak: z.object({ days: z.number().int().min(2), from: z.string(), to: z.string() }).nullable(),
   /** The rating furthest from the people's rating, when at least 2 points apart. */
   disagreement: WrappedTitleSchema.nullable(),
-  /**
-   * The kind of title that grew most against the owner's whole library. Defaulted, like the habits,
-   * so a response stored on the device by an older version can still be read.
-   */
-  sign: z
-    .object({
-      id: WrappedSignSchema,
-      titles: z.number().int().min(1),
-      /** Share of the year's titles divided by the share of the whole library. */
-      ratio: z.number().positive(),
-    })
-    .nullable()
-    .default(null),
+  /** Defaulted, like `topMovies`, so a response an older version stored can still be read. */
   habits: WrappedHabitsSchema.nullable().default(null),
 });
 export type WrappedResponse = z.infer<typeof WrappedResponseSchema>;

@@ -1,56 +1,65 @@
+import anybodyExtended from '@fontsource-variable/anybody/files/anybody-latin-ext-wdth-normal.woff2?url';
+import anybody from '@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2?url';
 import { formatPlaytime, type WrappedResponse, type WrappedTitle } from '@seen/shared';
 import { plural } from './format.js';
 import {
-  BACKGROUND,
   createSurface,
   creditLine,
   drawCropped,
-  drawWrapped,
-  LABEL,
   type PosterLoader,
-  SECONDARY,
   SHARE_LAYOUTS,
   type ShareFormat,
   type Surface,
+  shareStats,
   toJpeg,
   truncate,
+  yearCovers,
+  yearSummary,
 } from './wrappedImage.js';
-import { type Constellation, SIGNS, signReason, stampsFor } from './wrappedStory.js';
+import {
+  boxDistance,
+  contours,
+  hills,
+  type Light,
+  type Palette,
+  paintLight,
+  paletteOf,
+  smooth,
+} from './wrappedLight.js';
+import { stampsFor } from './wrappedStory.js';
 
 /**
- * The set of pictures to share. Every slide except the summary is drawn in a box of 1080 × 1210,
- * which fits both a post and the part of a story that Instagram leaves uncovered.
+ * The set of pictures to share. Each one is a dark room lit by one title of the year: the light has
+ * the colours of its poster and a shape that says something about the slide. The words and covers sit
+ * in a box of 1080 × 1210, which fits both a post and the part of a story that Instagram leaves
+ * uncovered; the light runs past it to the edges.
  */
 
 const WIDTH = 1080;
+const BOX = 1210;
 const BOX_TOP: Record<ShareFormat, number> = { story: 305, post: 70 };
 const CENTER = WIDTH / 2;
-const MARGIN = 90;
+const MARGIN = 72;
+const RIGHT = WIDTH - MARGIN;
 const INNER = WIDTH - MARGIN * 2;
-const FOOTER = 1192;
-const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-const ACCENT = '#1a8cff';
-const PAPER = '#f4ecdd';
-const INK = '#2a2320';
+const WHITE = '#fbfbfa';
 
 export type SlideId =
   | 'summary'
-  | 'sign'
-  | 'favourites'
-  | 'habits'
-  | 'series'
+  | 'movies'
+  | 'shows'
   | 'games'
+  | 'favourite'
+  | 'genres'
+  | 'take'
+  | 'habits'
   | 'months'
-  | 'ticket'
-  | 'receipt'
-  | 'marquee';
+  | 'total';
 
 export interface Slide {
   id: SlideId;
   label: string;
 }
-
-const ROWS = 5;
 
 export const MONTHS = [
   'January',
@@ -67,39 +76,70 @@ export const MONTHS = [
   'December',
 ];
 
+type Kind = 'movies' | 'shows' | 'games';
+
+/** The top titles of one kind, or its favourites in a year without episodes or play time. */
+function titlesOf(data: WrappedResponse, kind: Kind): WrappedTitle[] {
+  const [list, type] = (
+    {
+      movies: [data.topMovies, 'movie'],
+      shows: [data.topSeries, 'tv'],
+      games: [data.topGames, 'game'],
+    } as const
+  )[kind];
+  return list.length > 0 ? list : data.favourites.filter((t) => t.mediaType === type).slice(0, 5);
+}
+
 /** The slides this year has the data for, in the order to post them. */
 export function slidesFor(data: WrappedResponse): Slide[] {
   const slides: (Slide | false)[] = [
     { id: 'summary', label: 'Summary' },
-    data.sign !== null && { id: 'sign', label: 'Sign' },
-    data.favourites.length >= 3 && { id: 'favourites', label: 'Favourites' },
+    titlesOf(data, 'movies').length > 0 && { id: 'movies', label: 'Movies' },
+    titlesOf(data, 'shows').length > 0 && { id: 'shows', label: 'Shows' },
+    titlesOf(data, 'games').length > 0 && { id: 'games', label: 'Games' },
+    data.favourites.length > 0 && { id: 'favourite', label: 'Favourite' },
+    data.genres.length >= 3 && { id: 'genres', label: 'Genres' },
+    data.disagreement !== null && { id: 'take', label: 'Hot take' },
     stampsFor(data).length >= 2 && { id: 'habits', label: 'Habits' },
-    data.topSeries.length >= 3 && { id: 'series', label: 'Series' },
-    data.topGames.length >= 3 && { id: 'games', label: 'Games' },
     data.months.filter((n) => n > 0).length >= 2 && { id: 'months', label: 'Months' },
-    { id: 'ticket', label: 'Ticket' },
-    { id: 'receipt', label: 'Receipt' },
-    data.favourites.length >= 3 && { id: 'marquee', label: 'Marquee' },
+    { id: 'total', label: 'Total' },
   ];
   return slides.filter((s): s is Slide => Boolean(s));
+}
+
+const DISPLAY = 'Seen Display';
+let displayFont: Promise<void> | undefined;
+
+/** Loads the display typeface the first time a picture is drawn. Without it, the app's font stands in. */
+function loadDisplayFont(): Promise<void> {
+  const range = { weight: '100 900', stretch: '50% 150%' };
+  displayFont ??= Promise.all(
+    [
+      new FontFace(DISPLAY, `url(${anybody})`, range),
+      new FontFace(DISPLAY, `url(${anybodyExtended})`, {
+        ...range,
+        unicodeRange: 'U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0',
+      }),
+    ].map(async (face) => {
+      document.fonts.add(await face.load());
+    }),
+  ).then(
+    () => undefined,
+    () => {
+      displayFont = undefined;
+    },
+  );
+  return displayFont;
 }
 
 interface Page extends Surface {
   data: WrappedResponse;
   load: PosterLoader;
-  /** Fills the whole picture, behind the box. */
-  background: (fill: string | CanvasGradient) => void;
+  today: string;
   height: number;
+  /** The top edge of the whole picture, measured from the top of the box. */
   top: number;
-}
-
-/** Repeatable scatter, so the same slide looks the same every time. */
-function random(seed: number): () => number {
-  let n = seed;
-  return () => {
-    n = (n * 16807) % 2147483647;
-    return n / 2147483647;
-  };
+  palette: Palette;
 }
 
 function text(
@@ -108,7 +148,7 @@ function text(
   x: number,
   y: number,
   fill: string,
-  align: CanvasTextAlign = 'center',
+  align: CanvasTextAlign = 'left',
   max?: number,
 ) {
   ctx.textAlign = align;
@@ -116,459 +156,619 @@ function text(
   ctx.fillText(max ? truncate(ctx, value, max) : value, x, y);
 }
 
-/** Breaks text into at most `limit` lines; the last one is cut short when it does not fit. */
+/** Breaks text into at most `limit` lines. A line that does not fit is cut short. */
 function wrap({ ctx }: Page, value: string, max: number, limit: number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const word of value.split(' ')) {
+  // A number at the end stays with the word before it: "Horizon 6".
+  for (const word of value.replace(/ (\S{1,2})$/, '\u00a0$1').split(' ')) {
     const next = line ? `${line} ${word}` : word;
     if (line && ctx.measureText(next).width > max && lines.length < limit - 1) {
       lines.push(line);
       line = word;
     } else line = next;
   }
-  lines.push(truncate(ctx, line, max));
-  return lines;
+  lines.push(line);
+  return lines.map((l) => truncate(ctx, l, max));
 }
 
-/** The largest size up to `size` at which the text fits. */
-function fitText(p: Page, value: string, size: number, weight: number, max: number, min = 32) {
-  let n = size;
-  do p.font(n, weight);
-  while (p.ctx.measureText(value).width > max && --n > min);
-  return n;
+interface DisplayOptions {
+  /** The room for the capitals. The letters get wider until the words fill it. */
+  width: number;
+  height: number;
+  align?: CanvasTextAlign;
 }
 
-function footer(p: Page, artwork: WrappedTitle[] = [], fill = SECONDARY) {
-  p.font(24);
-  text(p, creditLine(artwork), CENTER, FOOTER, fill);
-}
+/** Widths of the typeface, widest first. A canvas takes them only as these words. */
+const STRETCHES = [
+  'extra-expanded',
+  'expanded',
+  'semi-expanded',
+  'normal',
+  'semi-condensed',
+  'condensed',
+  'extra-condensed',
+];
 
-function heading(p: Page, value: string) {
-  fitText(p, value, 68, 700, INNER);
-  text(p, value, CENTER, 66, LABEL);
-}
-
-async function poster(p: Page, title: WrappedTitle, x: number, y: number, w: number, h: number) {
+/** Sets the display typeface so that `value` fits the room, and returns the height of its capitals. */
+function sizeDisplay(p: Page, value: string, { width, height }: DisplayOptions): number {
   const { ctx } = p;
+  const set = (stretch: string, size: number) => {
+    ctx.font = `800 ${stretch} ${size}px "${DISPLAY}", ${p.base}`;
+  };
+  set('normal', 100);
+  const capitals = ctx.measureText('H').actualBoundingBoxAscent / 100;
+  const size = height / capitals;
+  for (const stretch of STRETCHES) {
+    set(stretch, size);
+    if (ctx.measureText(value).width <= width) return height;
+  }
+  const smaller = (size * width) / ctx.measureText(value).width;
+  set('extra-condensed', smaller);
+  return capitals * smaller;
+}
+
+/** Words in the display typeface with the top of the capitals at `y`. Returns where they end. */
+function display(
+  p: Page,
+  value: string,
+  x: number,
+  y: number,
+  fill: string,
+  options: DisplayOptions,
+): number {
+  const height = sizeDisplay(p, value, options);
+  text(p, value, x, y + height, fill, options.align);
+  return y + height;
+}
+
+/** Like `display`, but a long name takes two lines when that makes it larger. */
+function displayName(
+  p: Page,
+  value: string,
+  x: number,
+  y: number,
+  fill: string,
+  options: DisplayOptions,
+): number {
+  const gap = 0.42;
+  const parts = value.split(' ');
+  let best = { lines: [value], height: sizeDisplay(p, value, options) };
+  for (let i = 1; i < parts.length; i++) {
+    const lines = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')];
+    const room = { ...options, height: options.height / (2 + gap) };
+    const height = Math.min(...lines.map((line) => sizeDisplay(p, line, room)));
+    if (height > best.height) best = { lines, height };
+  }
+  let end = y;
+  for (const line of best.lines) {
+    display(p, line, x, end, fill, { ...options, height: best.height });
+    end += best.height * (1 + gap);
+  }
+  return end - best.height * gap;
+}
+
+interface Quiet {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The part of the light that stays: about 0.2 behind small words, 0.35 behind large ones. */
+  keep: number;
+}
+
+/** Fades the light behind the words, so they keep their contrast. */
+function hush(light: Light, areas: Quiet[]): Light {
+  return (x, y) => {
+    let open = 1;
+    for (const area of areas)
+      open = Math.min(open, area.keep + (1 - area.keep) * smooth(0, 190, boxDistance(x, y, area)));
+    return light(x, y) * open;
+  };
+}
+
+const FOOT: Quiet = { x: 0, y: BOX - 50, w: WIDTH, h: 50, keep: 0.2 };
+
+/** Film grain, which also keeps the dark gradients free of bands. */
+function grain({ ctx, top, height }: Page) {
+  const size = 256;
+  const tile = document.createElement('canvas');
+  tile.width = size;
+  tile.height = size;
+  const t = tile.getContext('2d');
+  if (!t) return;
+  const image = t.createImageData(size, size);
+  let n = 7;
+  for (let i = 0; i < image.data.length; i += 4) {
+    n = (n * 16807) % 2147483647;
+    const v = n & 255;
+    image.data[i] = v;
+    image.data[i + 1] = v;
+    image.data[i + 2] = v;
+    image.data[i + 3] = 22;
+  }
+  t.putImageData(image, 0, 0);
+  for (let y = top; y < top + height; y += size)
+    for (let x = 0; x < WIDTH; x += size) ctx.drawImage(tile, x, y);
+}
+
+/** Lights the whole picture. A large `cell` leaves the light in squares. */
+function room(p: Page, light: Light, quiet: Quiet[], cell = 4) {
+  const { ctx, top, height } = p;
+  const canvas = paintLight(p.palette, hush(light, [...quiet, FOOT]), {
+    width: WIDTH,
+    height,
+    top,
+    cell,
+  });
+  ctx.imageSmoothingEnabled = cell <= 8;
+  ctx.drawImage(canvas, 0, top, canvas.width * cell, canvas.height * cell);
+  ctx.imageSmoothingEnabled = true;
+  grain(p);
+}
+
+/** The set's signature: the same line at the foot of every slide. */
+function footer(p: Page, artwork: WrappedTitle[] = []) {
+  const y = BOX - 8;
+  p.font(28, 500);
+  text(p, 'Tracked with', MARGIN, y, p.palette.soft);
+  const name = MARGIN + p.ctx.measureText('Tracked with ').width;
+  p.ctx.font = `800 normal 32px "${DISPLAY}", ${p.base}`;
+  text(p, 'Seen', name, y, p.palette.tint);
+  p.font(24, 500);
+  text(p, creditLine(artwork) || `My ${p.data.year}`, RIGHT, y, p.palette.soft, 'right');
+}
+
+async function cover(p: Page, title: WrappedTitle, x: number, y: number, w: number) {
+  const { ctx } = p;
+  const h = w * 1.5;
   const image = await p.load(title.posterUrl);
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, w / 10);
-  ctx.fillStyle = '#2b2b30';
+  ctx.roundRect(x, y, w, h, Math.max(8, w / 22));
+  ctx.fillStyle = '#26262b';
   ctx.fill();
   ctx.clip();
   if (image) drawCropped(ctx, image, x, y, w, h);
   else {
-    p.font(Math.max(18, w / 11), 600);
-    text(p, title.title, x + w / 2, y + h / 2, SECONDARY, 'center', w - 16);
+    p.font(Math.max(18, w / 10), 700);
+    const lines = wrap(p, title.title, w - 24, 3);
+    lines.forEach((line, i) => {
+      const middle = y + h / 2 + (i - (lines.length - 1) / 2) * w * 0.13;
+      text(p, line, x + w / 2, middle, WHITE, 'center');
+    });
   }
   ctx.restore();
 }
 
-function nightSky(p: Page, hue: number) {
-  const { ctx } = p;
-  const sky = ctx.createLinearGradient(0, -p.top, 0, p.height - p.top);
-  sky.addColorStop(0, `hsl(${hue} 45% 7%)`);
-  sky.addColorStop(1, `hsl(${hue} 48% 19%)`);
-  p.background(sky);
-  const next = random(hue + 7);
-  for (let i = 0; i < 200; i++) {
-    const x = next() * WIDTH;
-    const y = next() * p.height - p.top;
-    // Behind words, a star reads as a stray full stop.
-    if ((y > 770 && y < 1210) || (y > 0 && y < 60)) continue;
-    ctx.globalAlpha = 0.12 + next() * 0.45;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(x, y, 1 + next() * 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawConstellation({ ctx }: Page, sign: Constellation, x: number, y: number, size: number) {
-  const at = (i: number): [number, number] => {
-    const [sx, sy] = sign.stars[i] ?? [0, 0];
-    return [x + (sx / 100) * size, y + (sy / 100) * size];
+/** The hills of a landscape seen from above, one line per height. */
+const landscape =
+  (seed: number, period = 0.3): Light =>
+  (x, y) => {
+    const warp = hills(x, y, 420, seed) * 260;
+    const height = hills(x + warp, y - warp, 520, seed + 1) + hills(x, y, 190, seed + 2) * 0.14;
+    return contours(height, period);
   };
-  ctx.strokeStyle = 'rgb(255 255 255 / 0.45)';
-  ctx.lineWidth = 3;
-  for (const [a, b] of sign.lines) {
-    ctx.beginPath();
-    ctx.moveTo(...at(a));
-    ctx.lineTo(...at(b));
-    ctx.stroke();
-  }
-  ctx.save();
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = 'rgb(255 255 255 / 0.9)';
-  ctx.shadowBlur = 24;
-  sign.stars.forEach((_, i) => {
-    ctx.beginPath();
-    ctx.arc(...at(i), i % 3 === 0 ? 11 : 7, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.restore();
+
+/** The year's best in each group, for the lower half of the summary. */
+function highlights(data: WrappedResponse): { label: string; value: string }[] {
+  const { genres, months, streak } = data;
+  const top = (kind: Kind, label: string) => {
+    const [title] = titlesOf(data, kind);
+    if (!title) return false;
+    const detail = KINDS[kind].value(title);
+    return { label: detail ? `${label}, ${detail}` : label, value: title.title };
+  };
+  const most = Math.max(...months);
+  return [
+    top('movies', 'Top movie'),
+    top('shows', 'Top show'),
+    top('games', 'Top game'),
+    genres[0] && {
+      label: `Top genre, ${plural(genres[0].titles, 'title')}`,
+      value: genres[0].name,
+    },
+    most > 0 && {
+      label: `Busiest month, ${plural(most, 'title')}`,
+      value: MONTHS[months.indexOf(most)] ?? '',
+    },
+    streak && { label: 'Longest streak', value: plural(streak.days, 'day') },
+  ].filter((h): h is { label: string; value: string } => Boolean(h));
 }
 
-/** Uneven bars, like the code on a real stub. */
-function barcode({ ctx }: Page, x: number, y: number, w: number, h: number, fill: string) {
-  const next = random(2026);
-  ctx.fillStyle = fill;
-  let at = x;
-  while (at < x + w) {
-    const bar = 3 + Math.floor(next() * 3) * 3;
-    ctx.fillRect(at, y, Math.min(bar, x + w - at), h);
-    at += bar + 4 + Math.floor(next() * 3) * 3;
-  }
-}
-
-function drawSign(p: Page) {
+async function drawSummary(p: Page) {
   const { data } = p;
-  if (!data.sign) return;
-  const sign = SIGNS[data.sign.id];
-  nightSky(p, sign.hue);
-  p.font(34, 600);
-  text(p, `My sign for ${data.year}`, CENTER, 44, SECONDARY);
-  drawConstellation(p, sign, CENTER - 310, 110, 620);
-  fitText(p, sign.name, 92, 700, INNER);
-  text(p, sign.name, CENTER, 870, LABEL);
-  p.font(44, 600);
-  wrap(p, sign.line, INNER, 2).forEach((line, i) => {
-    text(p, line, CENTER, 956 + i * 56, LABEL);
+  const { tint, soft } = p.palette;
+  const covers = yearCovers(data);
+  const land = landscape(data.year);
+  room(p, (x, y) => land(x, y) * 0.8, [{ x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.26 }]);
+  display(p, String(data.year), CENTER, 0, WHITE, {
+    width: INNER + 10,
+    height: 196,
+    align: 'center',
   });
-  p.font(34);
-  text(p, signReason(data), CENTER, 1096, SECONDARY, 'center', INNER);
-  footer(p);
+  const summary = yearSummary(data, p.today, 'shows');
+  let size = 42;
+  do p.font(size, 600);
+  while (p.ctx.measureText(summary).width > INNER && --size > 24);
+  text(p, summary, CENTER, 262, tint, 'center');
+
+  const gap = 24;
+  const w = 232;
+  const left = CENTER - (covers.length * w + (covers.length - 1) * gap) / 2;
+  for (const [i, t] of covers.entries()) await cover(p, t, left + i * (w + gap), 304, w);
+
+  const stats = shareStats(data);
+  const column = INNER / stats.length;
+  const space = { width: column - 30, height: 62 };
+  const height = Math.min(...stats.map((s) => sizeDisplay(p, s.value, space)));
+  stats.forEach((s, i) => {
+    const x = MARGIN + column * (i + 0.5);
+    display(p, s.value, x, 700, WHITE, { ...space, height, align: 'center' });
+    p.font(28, 500);
+    text(p, s.label, x, 700 + height + 44, soft, 'center', column - 12);
+  });
+
+  p.ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
+  p.ctx.fillRect(MARGIN, 836, INNER, 2);
+  const half = (INNER - 40) / 2;
+  highlights(data).forEach(({ label, value }, i) => {
+    const x = MARGIN + (i % 2) * (half + 40);
+    const y = 884 + Math.floor(i / 2) * 104;
+    p.font(26, 500);
+    text(p, truncate(p.ctx, label, half), x, y, soft);
+    let size = 36;
+    do p.font(size, 700);
+    while (p.ctx.measureText(value).width > half && --size > 29);
+    text(p, truncate(p.ctx, value, half), x, y + 44, WHITE);
+  });
+  footer(p, covers);
 }
 
-async function drawFavourites(p: Page) {
-  const [first, ...rest] = p.data.favourites.slice(0, 5);
+const HERO = { x: MARGIN, y: 296, w: 416, h: 624 };
+
+const score = (t: WrappedTitle) => (t.rating === null ? '' : `${t.rating}/10`);
+
+interface KindStyle {
+  headline: (data: WrappedResponse) => string;
+  line: (data: WrappedResponse) => string;
+  value: (t: WrappedTitle) => string;
+  light: Light;
+  cell?: number;
+}
+
+const KINDS: Record<Kind, KindStyle> = {
+  movies: {
+    headline: ({ totals }) => plural(totals.movies, 'movie'),
+    line: ({ totals }) =>
+      totals.movieMinutes > 0
+        ? `${formatPlaytime(totals.movieMinutes)} in the dark.`
+        : 'All in the dark.',
+    value: score,
+    // The beam of a projector that stands above the right corner.
+    light: (x, y) => {
+      const dx = 1240 - x;
+      const dy = y + 520;
+      const angle = Math.atan2(dy, dx) + hills(x, y, 500, 3) * 0.1;
+      const beam = contours(angle, 0.2) * (0.72 + 0.28 * contours(angle, 0.067));
+      return beam * (1.08 - Math.hypot(dx, dy) / 4200);
+    },
+  },
+  shows: {
+    headline: ({ totals }) => plural(totals.series, 'show'),
+    line: ({ totals }) =>
+      totals.episodes > 0
+        ? `${totals.episodes.toLocaleString('en-GB')} ${totals.episodes === 1 ? 'episode' : 'episodes'}. Just one more.`
+        : 'Just one more episode.',
+    value: (t) => (t.episodes > 0 ? plural(t.episodes, 'episode') : score(t)),
+    // Light that leaves the screen in rings.
+    light: (x, y) => {
+      const d = boxDistance(x, y, HERO, 20) + hills(x, y, 360, 5) * 90;
+      return contours(d - 40, 170) * (1.05 - d / 2200);
+    },
+  },
+  games: {
+    headline: ({ totals }) => plural(totals.games, 'game'),
+    line: ({ totals }) =>
+      totals.playMinutes > 0
+        ? `${formatPlaytime(totals.playMinutes)} on Steam. Then one last round.`
+        : 'Then one last round.',
+    value: (t) => (t.minutes > 0 ? formatPlaytime(t.minutes) : score(t)),
+    // The same kind of landscape as the summary, at the resolution of an old game.
+    light: landscape(11, 0.34),
+    cell: 40,
+  },
+};
+
+/** One kind of title: how many, the first of the list on a large cover, and the next four. */
+async function drawKind(p: Page, kind: Kind) {
+  const { tint, soft } = p.palette;
+  const style = KINDS[kind];
+  const [first, ...rest] = titlesOf(p.data, kind);
   if (!first) return;
-  heading(p, `My favourites of ${p.data.year}`);
-  await poster(p, first, CENTER - 180, 116, 360, 540);
-  p.font(46, 700);
-  text(p, first.title, CENTER, 718, LABEL, 'center', INNER);
-  p.font(34);
-  text(p, `${first.rating}/10`, CENTER, 766, SECONDARY);
-  const w = 190;
-  const gap = 46;
-  const left = CENTER - (rest.length * w + (rest.length - 1) * gap) / 2;
+  const x = HERO.x + HERO.w + 56;
+  room(
+    p,
+    style.light,
+    [
+      { x: 0, y: 0, w: WIDTH, h: 120, keep: 0.42 },
+      { x: 0, y: 190, w: 800, h: 40, keep: 0.24 },
+      { x: x + 30, y: HERO.y + 30, w: WIDTH, h: 760, keep: 0.2 },
+      { x: 0, y: HERO.y + HERO.h + 50, w: 520, h: 150, keep: 0.24 },
+    ],
+    style.cell,
+  );
+  display(p, style.headline(p.data), MARGIN, 0, WHITE, { width: INNER, height: 134 });
+  p.font(44, 600);
+  text(p, style.line(p.data), MARGIN, 232, tint);
+  await cover(p, first, HERO.x, HERO.y, HERO.w);
+  const end = displayName(p, first.title, MARGIN, HERO.y + HERO.h + 40, WHITE, {
+    width: HERO.w,
+    height: 96,
+  });
+  p.font(34, 600);
+  text(p, style.value(first), MARGIN, end + 66, tint);
+
+  const step = 206;
+  const w = 124;
   for (const [i, t] of rest.entries()) {
-    const x = left + i * (w + gap);
-    await poster(p, t, x, 812, w, 285);
-    p.font(28);
-    text(p, `${i + 2}  ·  ${t.rating}/10`, x + w / 2, 1136, SECONDARY);
+    const y = HERO.y + i * step;
+    await cover(p, t, x, y, w);
+    const left = x + w + 26;
+    p.font(32, 700);
+    const lines = wrap(p, t.title, RIGHT - left, 3);
+    const value = style.value(t);
+    const start = y + 93 - ((lines.length - 1) * 40 + (value ? 42 : 0)) / 2 + 11;
+    lines.forEach((line, n) => {
+      text(p, line, left, start + n * 40, WHITE);
+    });
+    p.font(30, 500);
+    text(p, value, left, start + lines.length * 40 + 2, soft);
   }
   footer(p, [first, ...rest]);
 }
 
-async function drawRanking(
-  p: Page,
-  title: string,
-  titles: WrappedTitle[],
-  amount: (t: WrappedTitle) => number,
-  label: (t: WrappedTitle) => string,
-) {
-  const shown = titles.slice(0, ROWS);
-  const max = Math.max(...shown.map(amount));
-  heading(p, title);
-  for (const [i, t] of shown.entries()) {
-    const y = 126 + i * 206;
-    p.font(44, 700);
-    text(p, String(i + 1), MARGIN + 14, y + 106, SECONDARY);
-    await poster(p, t, MARGIN + 60, y, 120, 180);
-    const x = MARGIN + 216;
-    const room = WIDTH - MARGIN - x;
-    p.font(42, 600);
-    text(p, t.title, x, y + 62, LABEL, 'left', room);
-    p.font(32);
-    text(p, label(t), x, y + 108, SECONDARY, 'left');
-    p.ctx.fillStyle = i === 0 ? ACCENT : '#6b6b71';
-    p.ctx.beginPath();
-    p.ctx.roundRect(x, y + 134, Math.max(12, (amount(t) / max) * room), 16, [0, 8, 8, 0]);
-    p.ctx.fill();
-  }
-  footer(p, shown);
-}
-
-function drawMonths(p: Page) {
-  const { months, year } = p.data;
-  const max = Math.max(...months);
-  const busiest = months.indexOf(max);
-  heading(p, `${MONTHS[busiest]} did the most`);
-  p.font(34);
-  text(p, `Titles I watched or played each month of ${year}`, CENTER, 120, SECONDARY);
-  const slot = INNER / 12;
-  const base = 1050;
-  months.forEach((n, i) => {
-    const x = MARGIN + slot * i;
-    const h = (n / max) * 780;
-    if (n > 0) {
-      p.ctx.fillStyle = i === busiest ? ACCENT : '#6b6b71';
-      p.ctx.beginPath();
-      p.ctx.roundRect(x + 10, base - h, slot - 20, h, [10, 10, 0, 0]);
-      p.ctx.fill();
-      p.font(32, i === busiest ? 700 : 400);
-      text(p, String(n), x + slot / 2, base - h - 18, i === busiest ? LABEL : SECONDARY);
-    }
-    p.font(30);
-    text(p, MONTHS[i]?.[0] ?? '', x + slot / 2, base + 48, SECONDARY);
-  });
-  footer(p);
-}
-
-const STAMP_INKS = ['#a3283a', '#1f5c8c', '#2f6b45', '#7a4a12'];
-const STAMP_TURNS = [-3, 2, -1.5, 3];
-
-function drawHabits(p: Page) {
-  const { ctx } = p;
-  p.background(PAPER);
-  p.font(68, 700);
-  text(p, `How I watched ${p.data.year}`, CENTER, 66, INK);
-  const stamps = stampsFor(p.data).slice(0, 4);
-  const step = 262;
-  const start = 130 + ((4 - stamps.length) * step) / 2;
-  stamps.forEach((stamp, i) => {
-    const ink = STAMP_INKS[i % STAMP_INKS.length] ?? INK;
-    const w = 820;
-    const h = 214;
-    ctx.save();
-    ctx.translate(CENTER + (i % 2 === 0 ? -24 : 24), start + i * step + h / 2);
-    ctx.rotate(((STAMP_TURNS[i] ?? 0) * Math.PI) / 180);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.roundRect(-w / 2, -h / 2, w, h, 26);
-    ctx.stroke();
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(-w / 2 + 13, -h / 2 + 13, w - 26, h - 26, 16);
-    ctx.stroke();
-    const name = stamp.name.toUpperCase();
-    p.font(31, 500);
-    const lines = wrap(p, stamp.line, w - 110, 2);
-    const shift = lines.length === 1 ? 12 : -8;
-    fitText(p, name, 60, 800, w - 90);
-    text(p, name, 0, -14 + shift, ink);
-    p.font(31, 500);
-    lines.forEach((line, n) => {
-      text(p, line, 0, 38 + shift + n * 40, ink);
-    });
-    ctx.restore();
-  });
-  footer(p, [], '#6d6258');
-}
-
-function drawTicket(p: Page) {
-  const { ctx, data } = p;
-  p.background('#7b1e2c');
-  const x = 130;
-  const w = WIDTH - x * 2;
-  const h = 1110;
-  const tear = 800;
-  // One shape with the notches cut out, so the background shows through them.
-  ctx.fillStyle = PAPER;
-  ctx.beginPath();
-  ctx.moveTo(x, 0);
-  ctx.lineTo(x + w, 0);
-  ctx.lineTo(x + w, tear - 34);
-  ctx.arc(x + w, tear, 34, -Math.PI / 2, Math.PI / 2, true);
-  ctx.lineTo(x + w, h);
-  ctx.lineTo(x, h);
-  ctx.lineTo(x, tear + 34);
-  ctx.arc(x, tear, 34, Math.PI / 2, -Math.PI / 2, true);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgb(42 35 32 / 0.45)';
-  ctx.lineWidth = 4;
-  ctx.setLineDash([14, 12]);
-  ctx.beginPath();
-  ctx.moveTo(x + 48, tear);
-  ctx.lineTo(x + w - 48, tear);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = '#7b1e2c';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(x + 32, 32, w - 64, tear - 96);
-
-  p.font(34, 600);
-  text(p, `Season ticket ${data.year}`, CENTER, 118, INK);
-  fitText(p, 'ADMIT ONE', 140, 800, w - 150);
-  text(p, 'ADMIT ONE', CENTER, 262, '#7b1e2c');
-  const rows: [string, string][] = [
-    ['Valid for', plural(data.totals.days, 'day')],
-    ['Main feature', (data.favourites[0] ?? data.first)?.title ?? ''],
-    ...(data.sign ? [['Sign', SIGNS[data.sign.id].name] as [string, string]] : []),
-    ['Seat', 'The usual one'],
-  ];
-  rows.forEach(([name, value], i) => {
-    const y = 350 + i * 92;
-    p.font(28);
-    text(p, name, x + 78, y, '#6d6258', 'left');
-    p.font(42, 700);
-    text(p, value, x + 78, y + 46, INK, 'left', w - 156);
-  });
-  barcode(p, x + 78, tear + 70, w - 156, 150, INK);
-  p.font(30, 600);
-  text(p, 'Keep this half. You earned it.', CENTER, tear + 276, INK);
-  footer(p, [], '#f0d9d4');
-}
-
-function drawReceipt(p: Page) {
-  const { ctx, data } = p;
-  const { totals } = data;
-  p.background('#3a3f47');
-  const x = 170;
-  const w = WIDTH - x * 2;
-  const h = 1110;
-  const tooth = w / 20;
-  ctx.save();
-  ctx.shadowColor = 'rgb(0 0 0 / 0.4)';
-  ctx.shadowBlur = 50;
-  ctx.shadowOffsetY = 18;
-  ctx.fillStyle = '#fbfaf6';
-  ctx.beginPath();
-  ctx.moveTo(x, 0);
-  ctx.lineTo(x + w, 0);
-  ctx.lineTo(x + w, h);
-  for (let i = 1; i <= 20; i++) ctx.lineTo(x + w - tooth * i, i % 2 === 1 ? h - 22 : h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  const left = x + 56;
-  const right = x + w - 56;
-  p.font(64, 700, MONO);
-  text(p, 'SEEN', CENTER, 96, INK);
-  p.font(28, 400, MONO);
-  text(p, `Customer no. 1 · ${data.year}`, CENTER, 142, INK);
-  const rule = (y: number) => {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([10, 9]);
-    ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.lineTo(right, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  };
-  rule(182);
-  const items = (
-    [
-      [totals.movies, 'movie', 'movies', totals.movieMinutes],
-      [totals.series, 'series', 'series', 0],
-      [totals.episodes, 'episode', 'episodes', 0],
-      [totals.games, 'game', 'games', totals.playMinutes],
-      [totals.days, 'active day', 'active days', 0],
-    ] as const
-  ).filter(([n]) => n > 0);
-  let y = 250;
-  for (const [n, one, many, minutes] of items) {
-    p.font(36, 400, MONO);
-    text(p, `${n} × ${n === 1 ? one : many}`, left, y, INK, 'left');
-    if (minutes > 0) text(p, formatPlaytime(minutes), right, y, INK, 'right');
-    y += 62;
-  }
-  const best = data.favourites[0];
-  if (best) {
-    p.font(36, 400, MONO);
-    text(p, 'Best item', left, y, INK, 'left');
-    p.font(36, 700, MONO);
-    text(p, best.title, right, y, INK, 'right', right - left - 230);
-    y += 62;
-  }
-  rule(y - 14);
-  y += 58;
-  p.font(50, 700, MONO);
-  text(p, 'TOTAL', left, y, INK, 'left');
-  text(p, plural(totals.movies + totals.series + totals.games, 'title'), right, y, INK, 'right');
-  y += 82;
-  p.font(30, 400, MONO);
-  text(p, 'No refunds on time spent.', CENTER, y, INK);
-  text(p, 'Please come again next year.', CENTER, y + 42, INK);
-  barcode(p, left, h - 190, right - left, 120, INK);
-  footer(p);
-}
-
-function drawMarquee(p: Page) {
-  const { ctx, data } = p;
-  const wall = ctx.createLinearGradient(0, -p.top, 0, p.height - p.top);
-  wall.addColorStop(0, '#120b1f');
-  wall.addColorStop(1, '#3a1230');
-  p.background(wall);
-
-  // The lit sign on top.
-  ctx.fillStyle = '#d8283f';
-  ctx.beginPath();
-  ctx.roundRect(230, 60, WIDTH - 460, 190, 28);
-  ctx.fill();
-  p.font(84, 800);
-  text(p, 'Now showing', CENTER, 184, '#fff4d6', 'center');
-
-  const x = 80;
-  const y = 270;
-  const w = WIDTH - x * 2;
-  const h = 800;
-  ctx.fillStyle = '#d8283f';
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 28);
-  ctx.fill();
-  ctx.save();
-  ctx.shadowColor = 'rgb(255 214 120 / 0.55)';
-  ctx.shadowBlur = 70;
-  ctx.fillStyle = '#fff6e0';
-  ctx.fillRect(x + 54, y + 54, w - 108, h - 108);
-  ctx.restore();
-
-  // Bulbs around the frame.
-  const bulb = (bx: number, by: number) => {
-    ctx.beginPath();
-    ctx.arc(bx, by, 10, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  ctx.save();
-  ctx.fillStyle = '#ffe9a8';
-  ctx.shadowColor = '#ffd25e';
-  ctx.shadowBlur = 22;
-  const across = 17;
-  const down = 14;
-  for (let i = 0; i <= across; i++) {
-    const bx = x + 27 + ((w - 54) / across) * i;
-    bulb(bx, y + 27);
-    bulb(bx, y + h - 27);
-  }
-  for (let i = 1; i < down; i++) {
-    const by = y + 27 + ((h - 54) / down) * i;
-    bulb(x + 27, by);
-    bulb(x + w - 27, by);
-  }
-  ctx.restore();
-
-  const row = (h - 108) / 3;
-  data.favourites.slice(0, 3).forEach((t, i) => {
-    const top = y + 54 + row * i;
-    ctx.strokeStyle = 'rgb(42 35 32 / 0.25)';
-    ctx.lineWidth = 3;
-    if (i > 0) {
-      ctx.beginPath();
-      ctx.moveTo(x + 54, top);
-      ctx.lineTo(x + w - 54, top);
-      ctx.stroke();
-    }
-    const name = t.title.toUpperCase();
-    const room = w - 170;
-    const size = fitText(p, name, 104, 800, room, 54);
-    const lines = wrap(p, name, room, 2);
-    lines.forEach((line, n) => {
-      const offset = (n - (lines.length - 1) / 2) * size * 1.05;
-      text(p, line, CENTER, top + row / 2 + size * 0.36 + offset, '#1d1715');
-    });
+/** The favourite alone, with its own colours around it. */
+async function drawFavourite(p: Page) {
+  const [first] = p.data.favourites;
+  if (!first) return;
+  const box = { x: CENTER - 280, y: 0, w: 560, h: 840 };
+  room(
+    p,
+    (x, y) => {
+      const d = boxDistance(x, y, box, 26) + hills(x, y, 300, 21) * 150 - 60;
+      return contours(d, 210) * (1.1 - Math.max(0, d) / 1500);
+    },
+    [{ x: 0, y: 900, w: WIDTH, h: 260, keep: 0.22 }],
+  );
+  await cover(p, first, box.x, box.y, box.w);
+  const end = displayName(p, first.title, CENTER, 906, WHITE, {
+    width: INNER,
+    height: 122,
+    align: 'center',
   });
   p.font(38, 600);
-  text(p, `My top three of ${data.year}`, CENTER, 1134, LABEL);
+  const line = `My favourite of ${p.data.year}. ${first.rating} out of 10.`;
+  text(p, line, CENTER, end + 92, p.palette.tint, 'center');
+  footer(p, [first]);
+}
+
+/** The genres as a stack of words. The more titles, the taller the word. */
+function drawGenres(p: Page) {
+  const genres = p.data.genres.slice(0, 5);
+  const most = genres[0]?.titles ?? 1;
+  const flow: Light = (x, y) => contours(y + x * 0.35 + hills(x, y, 520, 31) * 460, 520);
+  room(p, flow, [{ x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.3 }]);
+  p.font(44, 600);
+  text(p, `What ${p.data.year} was made of`, MARGIN, 36, p.palette.tint);
+  const gap = 62;
+  const shares = genres.map((g) => 0.32 + 0.68 * (g.titles / most));
+  const space = 1130 - 100 - gap * genres.length;
+  const unit = Math.min(270, space / shares.reduce((a, b) => a + b, 0));
+  let y = 100;
+  const places = genres.map((g, i) => {
+    const height = sizeDisplay(p, g.name, { width: 780, height: unit * (shares[i] ?? 1) });
+    const place = { ...g, y, height };
+    y += height + gap;
+    return place;
+  });
+  for (const g of places)
+    display(p, g.name, MARGIN - 4, g.y, WHITE, { width: 780, height: g.height });
+  for (const g of places)
+    display(p, String(g.titles), RIGHT, g.y + g.height - 44, p.palette.soft, {
+      width: 130,
+      height: 44,
+      align: 'right',
+    });
   footer(p);
+}
+
+/** The rating furthest from everyone else's: two lights that do not agree. */
+async function drawTake(p: Page) {
+  const { disagreement: t } = p.data;
+  if (!t || t.rating === null || t.tmdbRating.average === null) return;
+  const { tint, soft } = p.palette;
+  room(
+    p,
+    (x, y) => {
+      const warp = hills(x, y, 340, 41) * 70;
+      const mine = Math.hypot(x - 1000, y + 60) + warp;
+      const theirs = Math.hypot(x - 80, y - 1290) + warp;
+      return Math.max(
+        contours(mine, 150) * (1.1 - mine / 900),
+        contours(theirs, 150) * (1.1 - theirs / 900),
+      );
+    },
+    [
+      { x: 0, y: -10, w: 900, h: 150, keep: 0.3 },
+      { x: 560, y: 280, w: WIDTH, h: 640, keep: 0.18 },
+      { x: 0, y: 970, w: WIDTH, h: 170, keep: 0.24 },
+    ],
+  );
+  display(p, 'Hot take', MARGIN, 0, WHITE, { width: INNER, height: 142 });
+  await cover(p, t, HERO.x, 240, HERO.w + 24);
+  const x = HERO.x + HERO.w + 84;
+  const space = { width: RIGHT - x, height: 200 };
+  const number = (label: string, value: string, y: number, colour: string) => {
+    p.font(38, 600);
+    text(p, label, x, y, soft);
+    display(p, value, x - 4, y + 34, colour, space);
+  };
+  number('Me', String(t.rating), 290, tint);
+  number('Everyone else', t.tmdbRating.average.toFixed(1), 640, WHITE);
+  const end = displayName(p, t.title, MARGIN, 964, WHITE, { width: INNER, height: 84 });
+  p.font(36, 600);
+  text(p, 'I stand by it.', MARGIN, end + 72, tint);
+  footer(p, [t]);
+}
+
+function drawHabits(p: Page) {
+  const { tint, soft } = p.palette;
+  room(p, (x, y) => contours(x + hills(x, y, 380, 51) * 520 + hills(x, y, 150, 52) * 40, 330), [
+    { x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.32 },
+  ]);
+  p.font(44, 600);
+  text(p, `How I spent ${p.data.year}`, MARGIN, 36, tint);
+  const stamps = stampsFor(p.data).slice(0, 4);
+  const step = 1050 / stamps.length;
+  stamps.forEach((stamp, i) => {
+    const y = 110 + i * step;
+    const end = display(p, stamp.name, MARGIN - 4, y, WHITE, {
+      width: INNER,
+      height: Math.min(108, step * 0.38),
+    });
+    p.font(34, 500);
+    wrap(p, stamp.line, INNER, 2).forEach((line, n) => {
+      text(p, line, MARGIN, end + 74 + n * 42, soft);
+    });
+  });
+  footer(p);
+}
+
+/** The year as a mountain range: the height is the number of titles of the month. */
+function drawMonths(p: Page) {
+  const { months } = p.data;
+  const max = Math.max(...months);
+  const busiest = months.indexOf(max);
+  const ground = 1060;
+  const slot = WIDTH / 12;
+  const heights = months.map((n) => 16 + (n / max) * 620);
+  const ridge = (x: number) => {
+    const at = x / slot - 0.5;
+    const i = Math.floor(at);
+    const from = heights[Math.max(0, i)] ?? 0;
+    const to = heights[Math.min(11, i + 1)] ?? 0;
+    return from + (to - from) * smooth(0, 1, at - i);
+  };
+  room(
+    p,
+    (x, y) => {
+      const top = ridge(x);
+      const above = ground - y;
+      const rough = (hills(x, y, 90, 61) - 0.5) * 26;
+      if (above < 0) return 0.32 * Math.exp(above / 70);
+      if (above > top) return 0.62 * Math.exp((top - above) / 16);
+      const depth = top - above + rough;
+      return 0.2 + 0.8 * contours(depth, 96) * (1 - (0.55 * depth) / (top + 60));
+    },
+    [
+      { x: 0, y: p.top, w: 700, h: 230 - p.top, keep: 0.1 },
+      { x: 0, y: ground + 10, w: WIDTH, h: 60, keep: 0.2 },
+    ],
+  );
+  const end = display(p, MONTHS[busiest] ?? '', MARGIN - 4, 0, WHITE, { width: 640, height: 142 });
+  p.font(44, 600);
+  text(p, `did the most: ${plural(max, 'title')}.`, MARGIN, end + 100, p.palette.tint);
+  months.forEach((n, i) => {
+    const x = slot * (i + 0.5);
+    const colour = i === busiest ? WHITE : p.palette.soft;
+    if (n > 0)
+      // Above the slope as well as the peak, so the light does not cross the number.
+      display(
+        p,
+        String(n),
+        x,
+        ground - Math.max(...[-26, 0, 26].map((d) => ridge(x + d))) - 54,
+        colour,
+        {
+          width: slot - 18,
+          height: 28,
+          align: 'center',
+        },
+      );
+    p.font(30, i === busiest ? 800 : 500);
+    text(p, MONTHS[i]?.[0] ?? '', x, ground + 52, colour, 'center');
+  });
+  footer(p);
+}
+
+/** Everything the year adds up to, like the end of a bill. */
+function drawTotal(p: Page) {
+  const { ctx, data } = p;
+  const { tint, soft } = p.palette;
+  const { totals } = data;
+  const dawn: Light = (x, y) => {
+    const d = Math.hypot((x - CENTER) * 0.62, y - BOX - 420) + hills(x, y, 360, 71) * 60;
+    return contours(d - 330, 210) * smooth(1250, 420, d) * 1.1;
+  };
+  room(p, dawn, [{ x: 0, y: 0, w: WIDTH, h: 1090, keep: 0.24 }]);
+  const time = totals.movieMinutes + totals.playMinutes;
+  const rows = (
+    [
+      ['Movies', totals.movies],
+      ['Shows', totals.series],
+      ['Episodes', totals.episodes],
+      ['Games', totals.games],
+      ['Active days', totals.days],
+    ] as const
+  )
+    .filter(([, n]) => n > 0)
+    .map(([name, n]): [string, string] => [name, n.toLocaleString('en-GB')]);
+  if (time > 0) rows.push(['Movie and Steam time', formatPlaytime(time)]);
+  p.font(44, 600);
+  text(p, `The bill for ${data.year}`, MARGIN, 36, tint);
+  const step = 116;
+  let y = 96;
+  for (const [name, value] of rows) {
+    ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
+    ctx.fillRect(MARGIN, y, INNER, 2);
+    p.font(42, 500);
+    text(p, name, MARGIN, y + 74, WHITE);
+    display(p, value, RIGHT, y + 30, WHITE, { width: 420, height: 58, align: 'right' });
+    y += step;
+  }
+  ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
+  ctx.fillRect(MARGIN, y, INNER, 2);
+  const titles = plural(totals.movies + totals.series + totals.games, 'title');
+  const end = display(p, titles, MARGIN - 4, y + 56, tint, { width: INNER, height: 142 });
+  p.font(38, 500);
+  text(p, 'No refunds on time spent.', MARGIN, end + 76, soft);
+  footer(p);
+}
+
+/** The title whose poster lights a slide, and the hue for one without a usable poster. */
+function sourceOf(id: SlideId, data: WrappedResponse): [WrappedTitle | null | undefined, number] {
+  const { favourites, habits, topSeries, topGames, first } = data;
+  switch (id) {
+    case 'movies':
+    case 'shows':
+    case 'games':
+      return [titlesOf(data, id)[0], { movies: 30, shows: 265, games: 140 }[id]];
+    case 'take':
+      return [data.disagreement, 200];
+    case 'habits':
+      return [habits?.binge?.title ?? favourites[4], 330];
+    case 'genres':
+      return [favourites[3] ?? topSeries[1], 300];
+    case 'months':
+      return [favourites[2] ?? topSeries[2], 230];
+    case 'total':
+      return [first ?? topGames[0], 60];
+    case 'favourite':
+      return [favourites[0], 285];
+    default:
+      return [favourites[1] ?? first, 200];
+  }
 }
 
 export async function drawSlide(
@@ -578,62 +778,47 @@ export async function drawSlide(
   today: string,
   load: PosterLoader,
 ): Promise<Blob> {
-  if (id === 'summary') return drawWrapped(data, format, today, load);
-  const { height } = SHARE_LAYOUTS[format];
-  const surface = createSurface({ width: WIDTH, height });
+  const [source, hue] = sourceOf(id, data);
+  const [poster] = await Promise.all([load(source?.posterUrl ?? null), loadDisplayFont()]);
+  const layout = SHARE_LAYOUTS[format];
+  const surface = createSurface(layout);
   const top = BOX_TOP[format];
   surface.ctx.translate(0, top);
   const page: Page = {
     ...surface,
     data,
     load,
-    height,
-    top,
-    background: (fill) => {
-      surface.ctx.fillStyle = fill;
-      surface.ctx.fillRect(0, -top, WIDTH, height);
-    },
+    today,
+    height: layout.height,
+    top: -top,
+    palette: paletteOf(poster, hue),
   };
-  page.background(BACKGROUND);
   switch (id) {
-    case 'sign':
-      drawSign(page);
+    case 'summary':
+      await drawSummary(page);
       break;
-    case 'favourites':
-      await drawFavourites(page);
+    case 'movies':
+    case 'shows':
+    case 'games':
+      await drawKind(page, id);
+      break;
+    case 'favourite':
+      await drawFavourite(page);
+      break;
+    case 'genres':
+      drawGenres(page);
+      break;
+    case 'take':
+      await drawTake(page);
       break;
     case 'habits':
       drawHabits(page);
       break;
-    case 'series':
-      await drawRanking(
-        page,
-        `My most watched series of ${data.year}`,
-        data.topSeries,
-        (t) => t.episodes,
-        (t) => plural(t.episodes, 'episode'),
-      );
-      break;
-    case 'games':
-      await drawRanking(
-        page,
-        `My most played games of ${data.year}`,
-        data.topGames,
-        (t) => t.minutes,
-        (t) => formatPlaytime(t.minutes),
-      );
-      break;
     case 'months':
       drawMonths(page);
       break;
-    case 'ticket':
-      drawTicket(page);
-      break;
-    case 'receipt':
-      drawReceipt(page);
-      break;
-    case 'marquee':
-      drawMarquee(page);
+    case 'total':
+      drawTotal(page);
       break;
   }
   return toJpeg(surface.canvas);

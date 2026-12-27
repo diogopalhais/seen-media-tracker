@@ -16,13 +16,13 @@ const data: WrappedResponse = {
   },
   months: Array(12).fill(0),
   favourites: [],
+  topMovies: [],
   topSeries: [],
   topGames: [],
   genres: [],
   first: null,
   streak: null,
   disagreement: null,
-  sign: null,
   habits: null,
 };
 

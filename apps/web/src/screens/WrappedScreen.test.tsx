@@ -33,13 +33,13 @@ const base: WrappedResponse = {
   },
   months: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   favourites: [dune],
+  topMovies: [],
   topSeries: [],
   topGames: [],
   genres: [],
   first: dune,
   streak: null,
   disagreement: null,
-  sign: null,
   habits: null,
 };
 

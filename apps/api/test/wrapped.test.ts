@@ -40,7 +40,6 @@ describe('GET /api/v1/wrapped/:year', () => {
       first: null,
       streak: null,
       disagreement: null,
-      sign: null,
       habits: null,
     });
   });
@@ -55,7 +54,34 @@ describe('GET /api/v1/wrapped/:year', () => {
     expect(body.months).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     expect(body.favourites).toMatchObject([{ title: 'Dune', rating: 9, firstOn: '2026-01-01' }]);
     expect(body.streak).toEqual({ days: 2, from: '2026-01-01', to: '2026-01-02' });
+    expect(body.topMovies).toMatchObject([{ title: 'Dune', rating: 9 }]);
     expect((await wrapped(2025)).body.favourites[0].rating).toBe(3);
+  });
+
+  it('puts movies without a rating between the liked and the disliked ones', async () => {
+    const rows = await ctx.db.db
+      .insert(mediaItems)
+      .values(
+        ['Bad', 'Good', 'Unrated'].map((title, i) => ({
+          mediaType: 'movie' as const,
+          tmdbId: 9000 + i,
+          title,
+          originalTitle: title,
+        })),
+      )
+      .returning();
+    const ratings: Record<string, number> = { Bad: 3, Good: 8 };
+    await ctx.db.db.insert(watchEntries).values(
+      rows.map((r) => ({
+        mediaItemId: r.id,
+        watchedOn: '2026-04-01',
+        rating: ratings[r.title] ?? null,
+      })),
+    );
+    const { body } = await wrapped(2026);
+    const titles = (list: { title: string }[]) => list.map((t) => t.title);
+    expect(titles(body.topMovies)).toEqual(['Good', 'Unrated', 'Bad']);
+    expect(titles(body.favourites)).toEqual(['Good', 'Bad']);
   });
 
   it('counts a logged season by its episodes, and ticked episodes once', async () => {
@@ -104,7 +130,7 @@ describe('GET /api/v1/wrapped/:year', () => {
     expect((await wrapped(2026)).body.totals.episodes).toBe(first.episodeCount);
   });
 
-  it('finds a binge but not an imported day, a rewatch and the sign', async () => {
+  it('finds a binge but not an imported day, and a rewatch', async () => {
     const id = await log({ mediaType: 'tv', tmdbId: SEVERANCE, watchedOn: '2026-02-01' });
     const tick = (episodes: number, seasonNumber: number, watchedOn: string) =>
       ctx.db.db.insert(episodeWatches).values(
@@ -119,27 +145,6 @@ describe('GET /api/v1/wrapped/:year', () => {
     await tick(5, 2, '2026-02-07');
     for (const watchedOn of ['2026-03-01', '2026-03-08'])
       await log({ mediaType: 'movie', tmdbId: DUNE, watchedOn });
-    // Two more sci-fi titles this year, and comedies in another year for contrast.
-    const extra = (n: number, genre: string, on: string) =>
-      ctx.db.db
-        .insert(mediaItems)
-        .values(
-          Array.from({ length: n }, (_, i) => ({
-            mediaType: 'movie' as const,
-            tmdbId: genre.length * 1000 + i,
-            title: `${genre} ${i}`,
-            originalTitle: `${genre} ${i}`,
-            genres: [{ id: 1, name: genre }],
-          })),
-        )
-        .returning()
-        .then((rows) =>
-          ctx.db.db
-            .insert(watchEntries)
-            .values(rows.map((r) => ({ mediaItemId: r.id, watchedOn: on }))),
-        );
-    await extra(3, 'Science Fiction', '2026-04-01');
-    await extra(6, 'Comedy', '2024-04-01');
     const { body } = await wrapped(2026);
     expect(body.habits).toMatchObject({
       binge: { episodes: 5, on: '2026-02-07', title: { id } },
@@ -147,8 +152,6 @@ describe('GET /api/v1/wrapped/:year', () => {
       weekday: null,
       ratingGap: null,
     });
-    expect(body.sign.id).toBe('space');
-    expect(body.sign.ratio).toBeGreaterThan(1);
   });
 
   it('adds up all play time of the year, with the total from a first Steam sync', async () => {
