@@ -15,3 +15,4 @@ export * from './seasons.js';
 export * from './steam.js';
 export * from './tmdb.js';
 export * from './watch.js';
+export * from './wrapped.js';

@@ -4,6 +4,7 @@ import {
   formatRating,
   isAired,
   isValidDateString,
+  isWrappedSeason,
   LogWatchRequestSchema,
   latestTodayOnEarth,
   NullableRatingSchema,
@@ -13,6 +14,7 @@ import {
   tmdbPosterUrl,
   tmdbTitleUrl,
   todayLocalDateString,
+  wrappedYear,
 } from './index.js';
 
 describe('RatingSchema', () => {
@@ -109,5 +111,21 @@ describe('tmdb urls', () => {
   it('builds title urls', () => {
     expect(tmdbTitleUrl('movie', 550)).toBe('https://www.themoviedb.org/movie/550');
     expect(tmdbTitleUrl('tv', 1396)).toBe('https://www.themoviedb.org/tv/1396');
+  });
+});
+
+describe('yearly wrapped', () => {
+  it('looks back on the previous year during January', () => {
+    expect(wrappedYear('2026-12-27')).toBe(2026);
+    expect(wrappedYear('2027-01-31')).toBe(2026);
+    expect(wrappedYear('2027-02-01')).toBe(2027);
+  });
+  it('is in season in December and January only', () => {
+    expect(['2026-11-30', '2026-12-01', '2027-01-31', '2027-02-01'].map(isWrappedSeason)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

@@ -23,6 +23,7 @@ import { pushRoutes } from './routes/push.js';
 import { searchRoutes } from './routes/search.js';
 import { steamRoutes } from './routes/steam.js';
 import { watchRoutes } from './routes/watches.js';
+import { wrappedRoutes } from './routes/wrapped.js';
 import { LibraryRepository } from './services/library.js';
 import type { MetadataProvider } from './services/metadata/provider.js';
 import { EpisodeNotifier } from './services/notifier.js';
@@ -31,6 +32,7 @@ import { type RefreshOptions, SnapshotRefresher } from './services/refresh.js';
 import { SessionService } from './services/sessions.js';
 import { SlidingWindow } from './services/sliding-window.js';
 import { SteamRepository, type SteamSource, SteamSync } from './services/steam.js';
+import { WrappedService } from './services/wrapped.js';
 import type { AppEnv } from './types.js';
 
 export const BODY_LIMIT_BYTES = 100 * 1024;
@@ -175,6 +177,7 @@ export function createApp(deps: AppDeps): AppBundle {
   app.route('/api/v1', importRoutes({ provider: deps.provider, library, requireAuth, now }));
   app.route('/api/v1', pushRoutes({ service: pushService, repo: pushRepo, requireAuth, now }));
   app.route('/api/v1', steamRoutes({ sync: steamSync, requireAuth }));
+  app.route('/api/v1', wrappedRoutes({ wrapped: new WrappedService(deps.db), requireAuth }));
   app.route('/api/v1/public', publicRoutes({ library, now }));
 
   app.notFound((c) => sendError(c, ApiError.notFound('Route')));
