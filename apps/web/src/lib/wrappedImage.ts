@@ -26,9 +26,9 @@ export const SHARE_LAYOUTS: Record<ShareFormat, Layout> = {
   post: { width: 1080, height: 1350, top: 88, cover: 316, year: 220, gap: 58, row: 62 },
 };
 
-const LABEL = '#f5f5f7';
-const SECONDARY = '#c4c4ca';
-const BACKGROUND = '#0d0d0f';
+export const LABEL = '#f5f5f7';
+export const SECONDARY = '#c4c4ca';
+export const BACKGROUND = '#0d0d0f';
 const MARGIN = 96;
 const LISTED = 3;
 
@@ -71,8 +71,20 @@ export function sharePosterUrl(url: string): string {
   return `${url.replace('/t/p/w342/', '/t/p/w780/')}?share`;
 }
 
-async function loadPoster(url: string | null): Promise<ImageBitmap | null> {
-  if (!url) return null;
+export type PosterLoader = (url: string | null) => Promise<ImageBitmap | null>;
+
+/** Loads each poster once for a whole set of pictures. */
+export function posterLoader(): PosterLoader {
+  const loaded = new Map<string, Promise<ImageBitmap | null>>();
+  return (url) => {
+    if (!url) return Promise.resolve(null);
+    const known = loaded.get(url) ?? loadPoster(url);
+    loaded.set(url, known);
+    return known;
+  };
+}
+
+async function loadPoster(url: string): Promise<ImageBitmap | null> {
   try {
     const res = await fetch(sharePosterUrl(url), { signal: AbortSignal.timeout(10_000) });
     return res.ok ? await createImageBitmap(await res.blob()) : null;
@@ -81,7 +93,7 @@ async function loadPoster(url: string | null): Promise<ImageBitmap | null> {
   }
 }
 
-function drawCropped(
+export function drawCropped(
   ctx: CanvasRenderingContext2D,
   img: ImageBitmap,
   x: number,
@@ -119,35 +131,73 @@ function drawAmbient(ctx: CanvasRenderingContext2D, img: ImageBitmap, { width, h
   ctx.fillRect(0, 0, width, height);
 }
 
-function truncate(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function truncate(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let end = text.length;
   while (end > 1 && ctx.measureText(`${text.slice(0, end).trimEnd()}…`).width > max) end--;
   return `${text.slice(0, end).trimEnd()}…`;
 }
 
-export async function drawWrapped(
-  data: WrappedResponse,
-  format: ShareFormat,
-  today: string,
-): Promise<Blob> {
-  const layout = SHARE_LAYOUTS[format];
-  const { width, height, gap } = layout;
-  const center = width / 2;
-  const inner = width - MARGIN * 2;
-  const titles = yearCovers(data);
-  const posters = await Promise.all(titles.map((t) => loadPoster(t.posterUrl)));
+export interface Surface {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  /** Sets the font: size in px, weight, and optionally another family. */
+  font: (size: number, weight?: number, family?: string) => void;
+}
 
+export function createSurface({ width, height }: { width: number; height: number }): Surface {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No canvas');
   ctx.imageSmoothingQuality = 'high';
-  const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
-  const font = (size: number, weight = 400) => {
-    ctx.font = `${weight} ${size}px ${family}`;
+  const base = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  return {
+    canvas,
+    ctx,
+    font: (size, weight = 400, family = base) => {
+      ctx.font = `${weight} ${size}px ${family}`;
+    },
   };
+}
+
+export function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('No image'))),
+      'image/jpeg',
+      0.92,
+    ),
+  );
+}
+
+/** TMDB asks for credit wherever its images appear. */
+export function creditLine(artwork: { mediaType: WrappedTitle['mediaType'] }[]): string {
+  const sources = [
+    artwork.some((t) => t.mediaType !== 'game') && 'TMDB',
+    artwork.some((t) => t.mediaType === 'game') && 'IGDB',
+  ].filter((s): s is string => Boolean(s));
+  return ['Tracked with Seen', sources.length > 0 && `Artwork from ${sources.join(' and ')}`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The year at a glance: covers, totals and the three favourites. */
+export async function drawWrapped(
+  data: WrappedResponse,
+  format: ShareFormat,
+  today: string,
+  load: PosterLoader = posterLoader(),
+): Promise<Blob> {
+  const layout = SHARE_LAYOUTS[format];
+  const { width, height, gap } = layout;
+  const center = width / 2;
+  const inner = width - MARGIN * 2;
+  const titles = yearCovers(data);
+  const posters = await Promise.all(titles.map((t) => load(t.posterUrl)));
+
+  const { canvas, ctx, font } = createSurface(layout);
 
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, width, height);
@@ -217,8 +267,9 @@ export async function drawWrapped(
     ctx.fillText(s.label, x, y + 44, column - 16);
   });
 
+  y += 44; // the labels under the totals
   if (data.favourites.length > 0) {
-    y += 44 + gap + 34;
+    y += gap + 34;
     data.favourites.slice(0, LISTED).forEach((t, i) => {
       const line = y + i * layout.row;
       font(38);
@@ -235,21 +286,10 @@ export async function drawWrapped(
     y += (LISTED - 1) * layout.row;
   }
 
-  // TMDB asks for credit wherever its images appear.
   ctx.textAlign = 'center';
   ctx.fillStyle = SECONDARY;
   font(24);
-  const sources = [
-    titles.some((t) => t.mediaType !== 'game') && 'TMDB',
-    titles.some((t) => t.mediaType === 'game') && 'IGDB',
-  ].filter((s): s is string => Boolean(s));
-  ctx.fillText(`Tracked with Seen · Artwork from ${sources.join(' and ')}`, center, y + gap + 8);
+  ctx.fillText(creditLine(titles), center, y + gap + 8);
 
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('No image'))),
-      'image/jpeg',
-      0.92,
-    ),
-  );
+  return toJpeg(canvas);
 }
