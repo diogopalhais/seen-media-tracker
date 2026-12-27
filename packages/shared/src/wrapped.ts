@@ -28,6 +28,38 @@ export const WrappedTitleSchema = z.object({
 });
 export type WrappedTitle = z.infer<typeof WrappedTitleSchema>;
 
+/** What a year leans towards. Each one gathers related genres from TMDB and IGDB. */
+export const WrappedSignSchema = z.enum([
+  'sport',
+  'crime',
+  'space',
+  'heart',
+  'laughs',
+  'action',
+  'dark',
+  'real',
+]);
+export type WrappedSign = z.infer<typeof WrappedSignSchema>;
+
+/** Facts about how the owner watches. Each is null when the year has too little to say so. */
+export const WrappedHabitsSchema = z.object({
+  /** Average distance from the people's rating: negative for a strict year. */
+  ratingGap: z.number().nullable(),
+  /** Most episodes of one series in one day. Imported bulk days do not count. */
+  binge: z
+    .object({ title: WrappedTitleSchema, episodes: z.number().int(), on: z.string() })
+    .nullable(),
+  /** ISO weekday (1 is Monday) with the most active days. */
+  weekday: z.number().int().min(1).max(7).nullable(),
+  /** Titles released in the year itself. */
+  fresh: z.number().int().min(0),
+  oldest: WrappedTitleSchema.nullable(),
+  /** The movie logged most often, when more than once. */
+  rewatch: z.object({ title: WrappedTitleSchema, times: z.number().int().min(2) }).nullable(),
+  genres: z.number().int().min(0),
+});
+export type WrappedHabits = z.infer<typeof WrappedHabitsSchema>;
+
 /** The owner's year: totals, favourites and habits, from the logs, episode ticks and play sessions. */
 export const WrappedResponseSchema = z.object({
   year: z.number().int(),
@@ -58,6 +90,20 @@ export const WrappedResponseSchema = z.object({
   streak: z.object({ days: z.number().int().min(2), from: z.string(), to: z.string() }).nullable(),
   /** The rating furthest from the people's rating, when at least 2 points apart. */
   disagreement: WrappedTitleSchema.nullable(),
+  /**
+   * The kind of title that grew most against the owner's whole library. Defaulted, like the habits,
+   * so a response stored on the device by an older version can still be read.
+   */
+  sign: z
+    .object({
+      id: WrappedSignSchema,
+      titles: z.number().int().min(1),
+      /** Share of the year's titles divided by the share of the whole library. */
+      ratio: z.number().positive(),
+    })
+    .nullable()
+    .default(null),
+  habits: WrappedHabitsSchema.nullable().default(null),
 });
 export type WrappedResponse = z.infer<typeof WrappedResponseSchema>;
 

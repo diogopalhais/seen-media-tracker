@@ -1,9 +1,12 @@
 import {
+  type Genre,
   mediaPosterUrl,
   toTmdbRating,
   WRAPPED_FAVOURITES_LIMIT,
   WRAPPED_LIST_LIMIT,
+  type WrappedHabits,
   type WrappedResponse,
+  type WrappedSign,
   type WrappedTitle,
 } from '@seen/shared';
 import { asc, between, inArray, sql } from 'drizzle-orm';
@@ -42,6 +45,52 @@ function longestStreak(days: string[]): WrappedResponse['streak'] {
   return best;
 }
 
+const SIGN_GENRES: Record<WrappedSign, readonly string[]> = {
+  sport: ['Sport', 'Racing'],
+  crime: ['Crime', 'Mystery', 'Thriller'],
+  space: ['Science Fiction', 'Sci-Fi & Fantasy', 'Fantasy'],
+  heart: ['Drama', 'Romance', 'Music'],
+  laughs: ['Comedy', 'Family', 'Animation'],
+  action: ['Action', 'Adventure', 'Action & Adventure', 'War', 'Western', 'Shooter'],
+  dark: ['Horror'],
+  real: ['Documentary', 'History', 'Reality'],
+};
+/** A sign needs this many titles, and this share of the year, so one odd title does not decide it. */
+const SIGN_MIN_TITLES = 3;
+const SIGN_MIN_SHARE = 0.08;
+
+/**
+ * The kind of title that grew most against the whole library. Comparing with the owner's own habits,
+ * not counting titles, keeps the sign from being Drama every year.
+ */
+function signOf(year: Genre[][], library: Genre[][]): WrappedResponse['sign'] {
+  const count = (titles: Genre[][], names: readonly string[]) =>
+    titles.filter((genres) => genres.some((g) => names.includes(g.name))).length;
+  const candidates = (Object.keys(SIGN_GENRES) as WrappedSign[]).flatMap((id) => {
+    const titles = count(year, SIGN_GENRES[id]);
+    if (titles < SIGN_MIN_TITLES || titles < year.length * SIGN_MIN_SHARE) return [];
+    const usual = count(library, SIGN_GENRES[id]) / library.length;
+    return { id, titles, ratio: Math.round((titles / year.length / usual) * 10) / 10 };
+  });
+  return candidates.sort((a, b) => b.ratio - a.ratio || b.titles - a.titles)[0] ?? null;
+}
+
+const BINGE_MIN = 4;
+/** More episodes of one series on one day than this is an import or a catch-up, not an evening. */
+const BINGE_MAX = 16;
+const MIN_RATED = 10;
+const MIN_ACTIVE_DAYS = 10;
+
+/** 1 is Monday. */
+const isoWeekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+
+/** The entry with the highest count; the first one wins a tie. */
+function top<K>(counts: Map<K, number>): [K, number] | null {
+  let best: [K, number] | null = null;
+  for (const entry of counts) if (!best || entry[1] > best[1]) best = entry;
+  return best;
+}
+
 /** Summarises one calendar year of the owner's activity. */
 export class WrappedService {
   constructor(private readonly db: Db) {}
@@ -72,9 +121,9 @@ export class WrappedService {
       ...plays.map((p) => ({ itemId: p.mediaItemId, on: p.playedOn, at: p.createdAt })),
     ].sort((a, b) => a.on.localeCompare(b.on) || a.at.getTime() - b.at.getTime());
     const ids = [...new Set(events.map((e) => e.itemId))];
-    const [items, tickedSeasons] =
+    const [items, tickedSeasons, library] =
       ids.length === 0
-        ? [[], []]
+        ? [[], [], []]
         : await Promise.all([
             this.db.select().from(mediaItems).where(inArray(mediaItems.id, ids)),
             this.db
@@ -84,6 +133,7 @@ export class WrappedService {
               })
               .from(episodeWatches)
               .where(inArray(episodeWatches.mediaItemId, ids)),
+            this.db.select({ genres: mediaItems.genres }).from(mediaItems),
           ]);
     const itemById = new Map(items.map((i) => [i.id, i]));
 
@@ -141,6 +191,38 @@ export class WrappedService {
       titles.filter((t) => t.mediaType === type).length;
     const sum = (map: Map<string, number>) => [...map.values()].reduce((a, b) => a + b, 0);
 
+    const titleById = new Map(titles.map((t) => [t.id, t]));
+    const perDay = new Map<string, number>();
+    for (const t of ticks) add(perDay, `${t.mediaItemId}:${t.watchedOn}`, 1);
+    const binge = top(new Map([...perDay].filter(([, n]) => n >= BINGE_MIN && n <= BINGE_MAX)));
+    const [bingeId = '', bingeOn = ''] = binge?.[0].split(':') ?? [];
+    const bingeTitle = titleById.get(bingeId);
+    const weekdays = new Map<number, number>();
+    for (const day of days) weekdays.set(isoWeekday(day), (weekdays.get(isoWeekday(day)) ?? 0) + 1);
+    const movieLogs = new Map<string, number>();
+    for (const l of logs)
+      if (titleById.get(l.mediaItemId)?.mediaType === 'movie') add(movieLogs, l.mediaItemId, 1);
+    const again = top(movieLogs);
+    const againTitle = again && again[1] > 1 ? titleById.get(again[0]) : undefined;
+    const gaps = rated.flatMap((t) =>
+      t.rating === null || t.tmdbRating.average === null ? [] : t.rating - t.tmdbRating.average,
+    );
+    const habits: WrappedHabits = {
+      ratingGap:
+        gaps.length >= MIN_RATED
+          ? Math.round((gaps.reduce((a, b) => a + b, 0) / gaps.length) * 10) / 10
+          : null,
+      binge: binge && bingeTitle ? { title: bingeTitle, episodes: binge[1], on: bingeOn } : null,
+      weekday: days.length >= MIN_ACTIVE_DAYS ? (top(weekdays)?.[0] ?? null) : null,
+      fresh: titles.filter((t) => t.releaseYear === year).length,
+      oldest:
+        titles
+          .filter((t) => t.releaseYear !== null)
+          .sort((a, b) => (a.releaseYear ?? 0) - (b.releaseYear ?? 0))[0] ?? null,
+      rewatch: again && againTitle ? { title: againTitle, times: again[1] } : null,
+      genres: genres.size,
+    };
+
     return {
       year,
       years,
@@ -181,6 +263,11 @@ export class WrappedService {
       streak: longestStreak(days),
       disagreement:
         rated.filter((t) => gap(t) >= MIN_DISAGREEMENT).sort((a, b) => gap(b) - gap(a))[0] ?? null,
+      sign: signOf(
+        items.map((i) => i.genres),
+        library.map((i) => i.genres),
+      ),
+      habits: titles.length > 0 ? habits : null,
     };
   }
 

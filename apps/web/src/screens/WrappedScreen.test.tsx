@@ -39,6 +39,8 @@ const base: WrappedResponse = {
   first: dune,
   streak: null,
   disagreement: null,
+  sign: null,
+  habits: null,
 };
 
 function open(data: WrappedResponse) {

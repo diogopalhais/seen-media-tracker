@@ -22,6 +22,8 @@ const data: WrappedResponse = {
   first: null,
   streak: null,
   disagreement: null,
+  sign: null,
+  habits: null,
 };
 
 describe('the shared picture', () => {

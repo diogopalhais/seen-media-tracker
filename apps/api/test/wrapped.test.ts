@@ -1,7 +1,7 @@
 import { WrappedResponseSchema } from '@seen/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { episodeWatches, mediaItems, playSessions } from '../src/db/schema.js';
+import { episodeWatches, mediaItems, playSessions, watchEntries } from '../src/db/schema.js';
 import { createTestContext, GAMES, json, logWatch, type TestContext } from './helpers.js';
 
 let ctx: TestContext;
@@ -40,6 +40,8 @@ describe('GET /api/v1/wrapped/:year', () => {
       first: null,
       streak: null,
       disagreement: null,
+      sign: null,
+      habits: null,
     });
   });
 
@@ -74,6 +76,53 @@ describe('GET /api/v1/wrapped/:year', () => {
     const { body } = await wrapped(2026);
     expect(body.totals.episodes).toBe(1);
     expect(body.topSeries).toMatchObject([{ id, episodes: 1 }]);
+  });
+
+  it('finds a binge but not an imported day, a rewatch and the sign', async () => {
+    const id = await log({ mediaType: 'tv', tmdbId: SEVERANCE, watchedOn: '2026-02-01' });
+    const tick = (episodes: number, seasonNumber: number, watchedOn: string) =>
+      ctx.db.db.insert(episodeWatches).values(
+        Array.from({ length: episodes }, (_, i) => ({
+          mediaItemId: id,
+          seasonNumber,
+          episodeNumber: i + 1,
+          watchedOn,
+        })),
+      );
+    await tick(40, 1, '2026-02-01');
+    await tick(5, 2, '2026-02-07');
+    for (const watchedOn of ['2026-03-01', '2026-03-08'])
+      await log({ mediaType: 'movie', tmdbId: DUNE, watchedOn });
+    // Two more sci-fi titles this year, and comedies in another year for contrast.
+    const extra = (n: number, genre: string, on: string) =>
+      ctx.db.db
+        .insert(mediaItems)
+        .values(
+          Array.from({ length: n }, (_, i) => ({
+            mediaType: 'movie' as const,
+            tmdbId: genre.length * 1000 + i,
+            title: `${genre} ${i}`,
+            originalTitle: `${genre} ${i}`,
+            genres: [{ id: 1, name: genre }],
+          })),
+        )
+        .returning()
+        .then((rows) =>
+          ctx.db.db
+            .insert(watchEntries)
+            .values(rows.map((r) => ({ mediaItemId: r.id, watchedOn: on }))),
+        );
+    await extra(3, 'Science Fiction', '2026-04-01');
+    await extra(6, 'Comedy', '2024-04-01');
+    const { body } = await wrapped(2026);
+    expect(body.habits).toMatchObject({
+      binge: { episodes: 5, on: '2026-02-07', title: { id } },
+      rewatch: { times: 2, title: { title: 'Dune' } },
+      weekday: null,
+      ratingGap: null,
+    });
+    expect(body.sign.id).toBe('space');
+    expect(body.sign.ratio).toBeGreaterThan(1);
   });
 
   it('leaves lifetime totals from a first Steam sync out of the play time', async () => {
