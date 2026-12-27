@@ -66,7 +66,15 @@ export function prefetchPage(qc: QueryClient, path: string): void {
       queryFn: () => api.season(tmdbId, n),
       staleTime,
     });
-  if (root === 'library' && a) {
+  if (root === 'library' && a === 'wrapped') {
+    const year = Number(b);
+    if (year)
+      void qc.prefetchQuery({
+        queryKey: queryKeys.wrapped(year),
+        queryFn: () => api.wrapped(year),
+        staleTime: 60_000,
+      });
+  } else if (root === 'library' && a) {
     void qc.prefetchQuery({
       queryKey: queryKeys.libraryItem(a),
       queryFn: () => api.libraryItem(a),

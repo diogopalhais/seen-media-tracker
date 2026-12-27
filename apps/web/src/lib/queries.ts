@@ -26,6 +26,7 @@ export const queryKeys = {
   // Shares the 'library' prefix so watch mutations invalidate it along with the list.
   libraryReleases: ['library', 'releases'] as const,
   libraryFollowing: ['library', 'following'] as const,
+  wrapped: (year: number) => ['library', 'wrapped', year] as const,
   libraryItem: (id: string) => ['library-item', id] as const,
   search: (q: string, type: MediaTypeFilter) => ['search', q, type] as const,
   searchAll: ['search'] as const,
@@ -120,6 +121,17 @@ export function useLibraryFollowingQuery() {
     staleTime: 30_000,
     // The library waits for this before it renders; without it the shelf is simply left out.
     retry: false,
+  });
+}
+
+/** One year in numbers. Without `enabled` nothing is requested. */
+export function useWrappedQuery(year: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.wrapped(year),
+    queryFn: () => api.wrapped(year),
+    enabled,
+    staleTime: 60_000,
+    retry: 1,
   });
 }
 

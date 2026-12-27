@@ -1,5 +1,11 @@
 import { FilmStrip, MagnifyingGlass, SlidersHorizontal } from '@phosphor-icons/react';
-import { formatPlaytime, type LibraryItemSummary, todayLocalDateString } from '@seen/shared';
+import {
+  formatPlaytime,
+  isWrappedSeason,
+  type LibraryItemSummary,
+  todayLocalDateString,
+  wrappedYear,
+} from '@seen/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ContinueShelf } from '../components/ContinueShelf.js';
@@ -19,6 +25,7 @@ import { MediaCardText } from '../components/ui/MediaCardText.js';
 import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { LibraryShelvesSkeleton, PosterGridSkeleton } from '../components/ui/Skeleton.js';
+import { WrappedCard } from '../components/WrappedCard.js';
 import { ApiError } from '../lib/api.js';
 import { type GridEntry, groupGames } from '../lib/groupGames.js';
 import { homeShelves } from '../lib/homeShelves.js';
@@ -29,6 +36,7 @@ import {
   useLibraryFollowingQuery,
   useLibraryQuery,
   useLibraryReleasesQuery,
+  useWrappedQuery,
 } from '../lib/queries.js';
 
 /**
@@ -68,6 +76,9 @@ export function LibraryScreen() {
   const grouped = games && filters.type === 'all' && filters.sort === 'recent';
   const query = useLibraryQuery(grouped ? { ...filters, games: 'exclude' } : filters);
   const played = useLibraryQuery({ type: 'game', sort: 'recent' }, grouped);
+  const today = todayLocalDateString();
+  const showWrapped = filters.type === 'all' && isWrappedSeason(today);
+  const wrapped = useWrappedQuery(wrappedYear(today), showWrapped);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,17 +110,14 @@ export function LibraryScreen() {
     ? groupGames(items, played.data?.pages[0]?.items ?? [], query.hasNextPage)
     : items.map((item) => ({ kind: 'item', item }));
   const active = !isDefaultFilters(filters);
-  const shelves = homeShelves(
-    following.data?.items ?? [],
-    releases.data?.items ?? [],
-    todayLocalDateString(),
-  );
+  const shelves = homeShelves(following.data?.items ?? [], releases.data?.items ?? [], today);
   const showSeries = filters.type === 'all' || filters.type === 'tv';
 
   // Wait for the shelves, so they never push the grid down after it has appeared. A failing request
   // is not waited for: its shelf is left out.
   const waiting =
     (showSeries && (following.isPending || (releases.isPending && releases.failureCount === 0))) ||
+    (showWrapped && wrapped.isPending && wrapped.failureCount === 0) ||
     (grouped && played.isPending && played.failureCount === 0);
 
   return (
@@ -145,6 +153,8 @@ export function LibraryScreen() {
           {errorMessage}
         </Banner>
       )}
+
+      {showWrapped && !waiting && wrapped.data && <WrappedCard data={wrapped.data} />}
 
       {/* Episode shelves belong to series: shown for All and for the TV filter. */}
       {showSeries && waiting && <LibraryShelvesSkeleton />}

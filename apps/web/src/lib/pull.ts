@@ -10,6 +10,7 @@ export function pullOffset(distance: number, height: number): number {
 /** First part of the query keys a screen shows, so a pull reloads that screen and not every tab. */
 export function queriesOn(pathname: string): string[] {
   const [root = '', ...rest] = pathname.split('/').filter(Boolean);
+  if (rest[0] === 'wrapped') return ['library'];
   if (rest.length > 0) return ['library-item', 'title', 'season'];
   if (root === 'settings') return ['session', 'steam-status', 'push-config'];
   return [root];

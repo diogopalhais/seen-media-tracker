@@ -4,6 +4,13 @@ export function formatDate(isoDate: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(d);
 }
 
+/** "3 March", in the device's language and order: for dates whose year is already on screen. */
+export function formatDayMonth(isoDate: string): string {
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' }).format(d);
+}
+
 export function formatRuntime(minutes: number | null): string | null {
   if (!minutes) return null;
   const h = Math.floor(minutes / 60);

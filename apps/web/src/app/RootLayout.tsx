@@ -28,6 +28,7 @@ import { SearchScreen } from '../screens/SearchScreen.js';
 import { SeasonScreen } from '../screens/SeasonScreen.js';
 import { SettingsScreen } from '../screens/SettingsScreen.js';
 import { TitleScreen } from '../screens/TitleScreen.js';
+import { WrappedScreen } from '../screens/WrappedScreen.js';
 
 const TABS: TabDefinition[] = [
   { id: 'library', label: 'Library', icon: FilmStrip, rootPath: '/library' },
@@ -44,6 +45,7 @@ const TAB_ROUTES: Record<string, ReactNode> = {
   library: (
     <>
       <Route path="/library" element={<LibraryScreen />} />
+      <Route path="/library/wrapped/:year" element={<WrappedScreen />} />
       <Route path="/library/:itemId" element={<LibraryItemScreen />} />
       <Route path="/library/:itemId/season/:seasonNumber" element={<SeasonScreen />} />
     </>

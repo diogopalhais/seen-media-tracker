@@ -20,6 +20,7 @@ describe('queriesOn', () => {
   it('reloads only what the screen shows', () => {
     expect(queriesOn('/library')).toEqual(['library']);
     expect(queriesOn('/library/1/season/2')).toEqual(['library-item', 'title', 'season']);
+    expect(queriesOn('/library/wrapped/2026')).toEqual(['library']);
     expect(queriesOn('/settings')).toContain('steam-status');
   });
 });

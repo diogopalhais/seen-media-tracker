@@ -5,8 +5,9 @@ import {
   PlusSquare,
   ShareNetwork,
   SignOut,
+  Sparkle,
 } from '@phosphor-icons/react';
-import { TMDB_ATTRIBUTION, TMDB_SITE_BASE } from '@seen/shared';
+import { TMDB_ATTRIBUTION, TMDB_SITE_BASE, todayLocalDateString, wrappedYear } from '@seen/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ImportTraktSheet } from '../components/ImportTraktSheet.js';
@@ -117,6 +118,12 @@ export function SettingsScreen() {
         header="Your data"
         footer="Bring your history and ratings over from Trakt. Running it again never duplicates."
       >
+        <Row
+          label="Yearly wrapped"
+          detail="Totals, favourites and busiest months"
+          icon={<Sparkle className="size-5" aria-hidden="true" />}
+          to={`/library/wrapped/${wrappedYear(todayLocalDateString())}`}
+        />
         <Row
           label="Import from Trakt"
           detail="From the Trakt data export (zip or JSON)"

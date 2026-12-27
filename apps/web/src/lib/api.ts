@@ -47,6 +47,8 @@ import {
   type UpdateWatchRequest,
   type WatchMutationResponse,
   WatchMutationResponseSchema,
+  type WrappedResponse,
+  WrappedResponseSchema,
 } from '@seen/shared';
 import type { z } from 'zod';
 import { tokenStore } from './token-store.js';
@@ -209,6 +211,8 @@ export const api = {
     request<LibraryFollowingResponse>('/api/v1/library/following', {
       schema: LibraryFollowingResponseSchema,
     }),
+  wrapped: (year: number) =>
+    request<WrappedResponse>(`/api/v1/wrapped/${year}`, { schema: WrappedResponseSchema }),
   updateLibraryItem: (id: string, body: UpdateLibraryItemRequest) =>
     request<LibraryItemDetail>(`/api/v1/library/${id}`, {
       method: 'PATCH',
