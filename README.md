@@ -21,7 +21,7 @@ It is for one person: one owner, one password, no accounts. You host it yourself
 - **New seasons:** series you finished that have another season out, or one that starts within two weeks.
 - **Log and rate:** a date, a rating out of 10 and a private note for each watch, including rewatches.
 - **Discover and search:** trending and popular titles, with a mark on those already in your library.
-- **Yearly wrapped:** your year in numbers, with favourites, busiest months and most watched series.
+- **Yearly wrapped:** your year in numbers, with a picture to share on Instagram or X.
 - **Notifications:** one push message for each new episode, on every device where you turn them on.
 - **Games (optional):** search and log games, and sync your play time from Steam.
 - **Trakt import:** bring your history and ratings from a Trakt export. You can run it again without duplicates.

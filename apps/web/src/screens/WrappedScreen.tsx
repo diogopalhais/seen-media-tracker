@@ -5,6 +5,7 @@ import {
   Fire,
   type Icon,
   Scales,
+  ShareNetwork,
   Sparkle,
 } from '@phosphor-icons/react';
 import {
@@ -15,11 +16,12 @@ import {
   type WrappedTitle,
   wrappedYear,
 } from '@seen/shared';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ShareWrappedSheet } from '../components/ShareWrappedSheet.js';
 import { Button } from '../components/ui/Button.js';
 import { Backdrop, EmptyState, Poster, RatingBadge } from '../components/ui/Media.js';
-import { Screen } from '../components/ui/NavBar.js';
+import { IconCircleButton, Screen } from '../components/ui/NavBar.js';
 import { ShelfHeader } from '../components/ui/PosterRow.js';
 import { Skeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
@@ -55,9 +57,26 @@ export function WrappedScreen() {
   const back = useBack('/library');
   const navigate = useNavigate();
   const data = query.data;
+  const [shareOpen, setShareOpen] = useState(false);
 
   return (
-    <Screen title={`${year} wrapped`} transparent onBack={back} backLabel="Library">
+    <Screen
+      title={`${year} wrapped`}
+      transparent
+      onBack={back}
+      backLabel="Library"
+      trailing={
+        data?.first && (
+          <IconCircleButton
+            aria-label="Share"
+            aria-haspopup="dialog"
+            onClick={() => setShareOpen(true)}
+          >
+            <ShareNetwork weight="bold" className="size-5" aria-hidden="true" />
+          </IconCircleButton>
+        )
+      }
+    >
       {!data && query.isError ? (
         <div className="pt-20">
           <EmptyState
@@ -93,6 +112,9 @@ export function WrappedScreen() {
           )}
           <OtherYears years={data.years} current={year} />
         </div>
+      )}
+      {data?.first && (
+        <ShareWrappedSheet open={shareOpen} onOpenChange={setShareOpen} data={data} />
       )}
     </Screen>
   );
