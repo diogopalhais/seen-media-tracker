@@ -79,7 +79,7 @@ All routes are under `/api/v1`; errors are `{ "error": { "code", "message", "det
 | GET | `/library/releases` | Bearer | Series with a new unwatched episode (last 30 days) or an upcoming one (next 14 days), muted series excluded; refreshes stale snapshots of running series first |
 | GET | `/library/following` | Bearer | Followed series watched in the last 180 days that have a next aired episode; most recent activity or new episode first |
 | PATCH | `/library/:id` | Bearer | Follow or mute a series `{ muted }`: muted series get no release alerts and no notifications |
-| GET | `/wrapped/:year` | Bearer | One year in numbers: totals, titles per month, favourites, most watched and played, genres, streak, sign, habits. Lifetime totals from a first Steam sync do not count as play time |
+| GET | `/wrapped/:year` | Bearer | One year in numbers: totals, titles per month, favourites, most watched and played, genres, streak, sign, habits. Steam's total from before the first sync counts in the year the game was last played |
 | GET | `/steam/status` | Bearer | Steam account name, what is playing now, how many played games are linked, last sync |
 | POST | `/steam/sync` | Bearer | Record play time since the last sync as play sessions; a game seen for the first time brings its whole total, dated on its last-played day |
 | POST | `/steam/import` | Bearer | Ask IGDB again about played games it did not know and record any hours still missing; idempotent |

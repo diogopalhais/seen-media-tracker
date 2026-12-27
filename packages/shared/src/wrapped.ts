@@ -21,7 +21,7 @@ export const WrappedTitleSchema = z.object({
   tmdbRating: TmdbRatingSchema,
   /** Series: episodes watched in the year. */
   episodes: z.number().int().min(0),
-  /** Games: measured minutes played in the year (see `playMinutes`). */
+  /** Games: minutes on record for the year (see `playMinutes`). */
   minutes: z.number().int().min(0),
   /** First day in the year with activity on the title. */
   firstOn: z.string(),
@@ -73,7 +73,10 @@ export const WrappedResponseSchema = z.object({
     episodes: z.number().int().min(0),
     /** Running time of every movie watch, rewatches included. */
     movieMinutes: z.number().int().min(0),
-    /** Play time known to fall in the year. Lifetime totals from a first Steam sync are left out. */
+    /**
+     * Play time filed under the year. Steam gives one total for the time before the first sync; it
+     * counts in the year the game was last played, so it can include earlier years.
+     */
     playMinutes: z.number().int().min(0),
     /** Days with any activity. */
     days: z.number().int().min(0),

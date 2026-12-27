@@ -74,8 +74,34 @@ describe('GET /api/v1/wrapped/:year', () => {
       .insert(episodeWatches)
       .values({ mediaItemId: id, seasonNumber: 1, episodeNumber: 1, watchedOn: '2026-02-01' });
     const { body } = await wrapped(2026);
-    expect(body.totals.episodes).toBe(1);
-    expect(body.topSeries).toMatchObject([{ id, episodes: 1 }]);
+    expect(body.totals.episodes).toBe(inSeason);
+    expect(body.topSeries).toMatchObject([{ id, episodes: inSeason }]);
+
+    // Logged while the season was still running: only the ticked episode is certain.
+    await ctx.db.db
+      .update(mediaItems)
+      .set({ lastEpisodeSeason: 1, lastEpisodeAirDate: '2026-03-20' })
+      .where(eq(mediaItems.id, id));
+    expect((await wrapped(2026)).body.totals.episodes).toBe(1);
+  });
+
+  it('counts the finished seasons of a series logged without ticks', async () => {
+    const id = await log({ mediaType: 'tv', tmdbId: SEVERANCE, watchedOn: '2026-03-01' });
+    const [item] = await ctx.db.db.select().from(mediaItems).where(eq(mediaItems.id, id));
+    const [first, second] = item?.seasons?.filter((s) => s.seasonNumber > 0) ?? [];
+    if (!first || !second) throw new Error('The fixture needs two seasons');
+    await ctx.db.db
+      .update(mediaItems)
+      .set({
+        seasons: [
+          { ...first, airDate: '2025-01-01' },
+          { ...second, airDate: '2026-06-01' },
+        ],
+        lastEpisodeSeason: 2,
+        lastEpisodeAirDate: '2026-08-01',
+      })
+      .where(eq(mediaItems.id, id));
+    expect((await wrapped(2026)).body.totals.episodes).toBe(first.episodeCount);
   });
 
   it('finds a binge but not an imported day, a rewatch and the sign', async () => {
@@ -125,7 +151,7 @@ describe('GET /api/v1/wrapped/:year', () => {
     expect(body.sign.ratio).toBeGreaterThan(1);
   });
 
-  it('leaves lifetime totals from a first Steam sync out of the play time', async () => {
+  it('adds up all play time of the year, with the total from a first Steam sync', async () => {
     const [hades, elden] = await Promise.all(
       GAMES.slice(0, 2).map((g) =>
         log({ mediaType: 'game', tmdbId: g.tmdbId, watchedOn: '2026-05-01' }),
@@ -144,7 +170,10 @@ describe('GET /api/v1/wrapped/:year', () => {
     await play(elden, '2026-08-01', 300, '2026-09-10T20:00:00Z');
     await play(elden, '2026-09-10', 11_548, '2026-09-10T20:00:00Z');
     const { body } = await wrapped(2026);
-    expect(body.totals).toMatchObject({ games: 2, playMinutes: 120 });
-    expect(body.topGames).toMatchObject([{ id: hades, minutes: 120 }]);
+    expect(body.totals).toMatchObject({ games: 2, playMinutes: 11_968 });
+    expect(body.topGames).toMatchObject([
+      { id: elden, minutes: 11_848 },
+      { id: hades, minutes: 120 },
+    ]);
   });
 });

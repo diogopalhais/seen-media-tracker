@@ -1,6 +1,7 @@
 import {
   type Genre,
   mediaPosterUrl,
+  type Season,
   toTmdbRating,
   WRAPPED_FAVOURITES_LIMIT,
   WRAPPED_LIST_LIMIT,
@@ -11,21 +12,29 @@ import {
 } from '@seen/shared';
 import { asc, between, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { episodeWatches, mediaItems, playSessions, watchEntries } from '../db/schema.js';
+import {
+  episodeWatches,
+  type MediaItemRow,
+  mediaItems,
+  playSessions,
+  watchEntries,
+} from '../db/schema.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DAY_MINUTES = 24 * 60;
 const MIN_DISAGREEMENT = 2;
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 
 /**
- * Whether a play session is time spent around its date. The first sync of a game files its lifetime
- * total on its last-played day: such a row is recorded days later, or is longer than a day.
+ * Episodes a season held when it was logged as watched. A season still running on that day counts
+ * nothing here: how many of its episodes had been seen is only known from the ticked ones.
  */
-function isMeasured(play: { playedOn: string; minutes: number; createdAt: Date }): boolean {
-  const recordedOn = play.createdAt.toISOString().slice(0, 10);
-  return play.minutes <= DAY_MINUTES && dayNumber(recordedOn) - dayNumber(play.playedOn) <= 1;
+function finishedEpisodes(item: MediaItemRow, season: Season, on: string): number {
+  if (season.airDate && season.airDate > on) return 0;
+  const { lastEpisodeSeason: last, lastEpisodeAirDate: lastOn } = item;
+  if (last !== null && season.seasonNumber > last) return 0;
+  if (season.seasonNumber === last && lastOn !== null && lastOn > on) return 0;
+  return season.episodeCount;
 }
 
 function longestStreak(days: string[]): WrappedResponse['streak'] {
@@ -127,12 +136,14 @@ export class WrappedService {
         : await Promise.all([
             this.db.select().from(mediaItems).where(inArray(mediaItems.id, ids)),
             this.db
-              .selectDistinct({
+              .select({
                 itemId: episodeWatches.mediaItemId,
                 season: episodeWatches.seasonNumber,
+                episodes: sql<number>`count(*)::int`,
               })
               .from(episodeWatches)
-              .where(inArray(episodeWatches.mediaItemId, ids)),
+              .where(inArray(episodeWatches.mediaItemId, ids))
+              .groupBy(episodeWatches.mediaItemId, episodeWatches.seasonNumber),
             this.db.select({ genres: mediaItems.genres }).from(mediaItems),
           ]);
     const itemById = new Map(items.map((i) => [i.id, i]));
@@ -141,15 +152,27 @@ export class WrappedService {
       map.set(key, (map.get(key) ?? 0) + n);
     const episodes = new Map<string, number>();
     for (const t of ticks) add(episodes, t.mediaItemId, 1);
-    // A season logged as a whole counts its episodes, unless they are also ticked one by one.
-    const ticked = new Set(tickedSeasons.map((s) => `${s.itemId}:${s.season}`));
+    // Episodes that were logged with their season or series but never ticked one by one.
+    const ticked = new Map(tickedSeasons.map((t) => [`${t.itemId}:${t.season}`, t.episodes]));
+    const tickedItems = new Set(tickedSeasons.map((t) => t.itemId));
+    const counted = new Set<string>();
     for (const l of logs) {
-      if (l.season === null || ticked.has(`${l.mediaItemId}:${l.season}`)) continue;
-      const season = itemById.get(l.mediaItemId)?.seasons?.find((s) => s.seasonNumber === l.season);
-      add(episodes, l.mediaItemId, season?.episodeCount ?? 0);
+      const item = itemById.get(l.mediaItemId);
+      // Next to ticks, a series log says too little about the seasons that have none.
+      if (!item || (l.season === null && tickedItems.has(item.id))) continue;
+      for (const season of item.seasons ?? []) {
+        const key = `${item.id}:${season.seasonNumber}`;
+        const covered =
+          l.season === null ? season.seasonNumber > 0 : l.season === season.seasonNumber;
+        if (!covered || counted.has(key)) continue;
+        const missing = finishedEpisodes(item, season, l.watchedOn) - (ticked.get(key) ?? 0);
+        if (missing <= 0) continue;
+        counted.add(key);
+        add(episodes, item.id, missing);
+      }
     }
     const minutes = new Map<string, number>();
-    for (const p of plays) if (isMeasured(p)) add(minutes, p.mediaItemId, p.minutes);
+    for (const p of plays) add(minutes, p.mediaItemId, p.minutes);
     // Logs are in date order, so the last rating of the year wins.
     const ratings = new Map<string, number>();
     for (const l of logs) if (l.rating !== null) ratings.set(l.mediaItemId, l.rating);
