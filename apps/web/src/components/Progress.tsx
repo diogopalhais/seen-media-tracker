@@ -28,7 +28,7 @@ export function ProgressBar({
       className={cn('h-1.5 w-full overflow-hidden rounded-full bg-fill', className)}
     >
       <div
-        className="h-full rounded-full bg-tint transition-transform duration-300 ease-ios"
+        className="h-full rounded-full bg-tint-fill transition-transform duration-300 ease-ios"
         style={{ transform: `translateX(${pct - 100}%)` }}
       />
     </div>

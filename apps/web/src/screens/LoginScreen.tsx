@@ -57,7 +57,7 @@ export function LoginScreen() {
     <main className="fade-enter safe-top safe-bottom relative flex min-h-full flex-col items-center justify-center overflow-hidden bg-bg-grouped px-margin">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(60%_50%_at_20%_15%,color-mix(in_srgb,var(--tint)_28%,transparent),transparent_70%),radial-gradient(50%_40%_at_85%_85%,color-mix(in_srgb,#0a84ff_22%,transparent),transparent_70%)]"
+        className="pointer-events-none absolute inset-0 opacity-70 [background:radial-gradient(60%_50%_at_20%_15%,color-mix(in_srgb,var(--tint-fill)_28%,transparent),transparent_70%),radial-gradient(50%_40%_at_85%_85%,color-mix(in_srgb,var(--tint-fill)_22%,transparent),transparent_70%)]"
       />
       <form
         onSubmit={onSubmit}

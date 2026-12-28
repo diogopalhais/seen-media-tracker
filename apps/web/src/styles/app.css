@@ -38,9 +38,11 @@
   --card-border: rgba(0, 0, 0, 0.06);
   --fill: rgba(120, 120, 128, 0.14);
   --fill-secondary: rgba(120, 120, 128, 0.1);
-  --tint: #005ec4;
-  /* Solid tint behind white text. Same as --tint in light; a deeper blue in dark, where --tint is too light for white. */
-  --tint-fill: var(--tint);
+  /* The blue of the app icon (#3d6bff), in the steps that stay readable at 4.5:1. --tint is for text and icons,
+     also on its own 12% wash: darker than the icon in light, lighter in dark. */
+  --tint: #284ee1;
+  /* Solid parts, and the colour behind white text: the icon's blue, one step deeper so white reaches 4.5:1. */
+  --tint-fill: #3c69fd;
   --tint-contrast: #ffffff;
   --destructive: #d1242f;
   --success: #1f7a45;
@@ -86,8 +88,8 @@
     --card-border: rgba(255, 255, 255, 0.06);
     --fill: rgba(255, 255, 255, 0.09);
     --fill-secondary: rgba(255, 255, 255, 0.06);
-    --tint: #1a8cff;
-    --tint-fill: #0060df;
+    --tint: #769dff;
+    --tint-fill: #3c69fd;
     --tint-contrast: #ffffff;
     --destructive: #ff5d5d;
     --success: #4cc27a;
@@ -127,8 +129,8 @@
   --card-border: rgba(255, 255, 255, 0.06);
   --fill: rgba(255, 255, 255, 0.09);
   --fill-secondary: rgba(255, 255, 255, 0.06);
-  --tint: #1a8cff;
-  --tint-fill: #0060df;
+  --tint: #769dff;
+  --tint-fill: #3c69fd;
   --tint-contrast: #ffffff;
   --destructive: #ff5d5d;
   --success: #4cc27a;

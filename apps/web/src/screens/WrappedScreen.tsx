@@ -292,7 +292,7 @@ function MonthChart({ months }: { months: number[] }) {
                     <span
                       className={cn(
                         'w-full max-w-6 rounded-t-[4px]',
-                        i === busiest ? 'bg-tint' : 'bg-label-tertiary',
+                        i === busiest ? 'bg-tint-fill' : 'bg-label-tertiary',
                       )}
                       style={{ height: `${(n / max) * 82}%` }}
                     />
@@ -406,7 +406,10 @@ function Genres({ genres }: { genres: WrappedResponse['genres'] }) {
                 </span>
               </span>
               <span
-                className={cn('h-2 rounded-r-[4px]', i === 0 ? 'bg-tint' : 'bg-label-tertiary')}
+                className={cn(
+                  'h-2 rounded-r-[4px]',
+                  i === 0 ? 'bg-tint-fill' : 'bg-label-tertiary',
+                )}
                 style={{ width: `${(g.titles / max) * 100}%` }}
                 aria-hidden="true"
               />
