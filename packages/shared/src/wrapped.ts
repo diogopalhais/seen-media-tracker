@@ -28,6 +28,15 @@ export const WrappedTitleSchema = z.object({
 });
 export type WrappedTitle = z.infer<typeof WrappedTitleSchema>;
 
+/** A series with the signs of how much the owner liked it. */
+export const WrappedLikedSeriesSchema = WrappedTitleSchema.extend({
+  /** The rating of the whole series, or else the average of the season ratings, given in the year. */
+  rating: z.number().min(1).max(10).nullable(),
+  /** Episodes of the year watched by the day after they aired. */
+  onTime: z.number().int().min(0),
+});
+export type WrappedLikedSeries = z.infer<typeof WrappedLikedSeriesSchema>;
+
 /** Facts about how the owner watches. Each is null when the year has too little to say so. */
 export const WrappedHabitsSchema = z.object({
   /** Average distance from the people's rating: negative for a strict year. */
@@ -73,6 +82,8 @@ export const WrappedResponseSchema = z.object({
   favourites: z.array(WrappedTitleSchema),
   /** Those the owner liked most, then those without a rating, then the rest. */
   topMovies: z.array(WrappedTitleSchema).default([]),
+  /** Ranked by rating and by how soon the owner watched each episode after it aired. */
+  likedSeries: z.array(WrappedLikedSeriesSchema).default([]),
   topSeries: z.array(WrappedTitleSchema),
   topGames: z.array(WrappedTitleSchema),
   genres: z.array(z.object({ name: z.string(), titles: z.number().int().min(1) })),

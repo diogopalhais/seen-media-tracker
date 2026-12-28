@@ -177,7 +177,10 @@ export function createApp(deps: AppDeps): AppBundle {
   app.route('/api/v1', importRoutes({ provider: deps.provider, library, requireAuth, now }));
   app.route('/api/v1', pushRoutes({ service: pushService, repo: pushRepo, requireAuth, now }));
   app.route('/api/v1', steamRoutes({ sync: steamSync, requireAuth }));
-  app.route('/api/v1', wrappedRoutes({ wrapped: new WrappedService(deps.db), requireAuth }));
+  app.route(
+    '/api/v1',
+    wrappedRoutes({ wrapped: new WrappedService(deps.db, deps.provider), requireAuth }),
+  );
   app.route('/api/v1/public', publicRoutes({ library, now }));
 
   app.notFound((c) => sendError(c, ApiError.notFound('Route')));

@@ -1,6 +1,6 @@
 import { WrappedResponseSchema } from '@seen/shared';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { episodeWatches, mediaItems, playSessions, watchEntries } from '../src/db/schema.js';
 import { createTestContext, GAMES, json, logWatch, type TestContext } from './helpers.js';
 
@@ -128,6 +128,78 @@ describe('GET /api/v1/wrapped/:year', () => {
       })
       .where(eq(mediaItems.id, id));
     expect((await wrapped(2026)).body.totals.episodes).toBe(first.episodeCount);
+  });
+
+  it('ranks series by rating and by how soon each episode was watched', async () => {
+    const rows = await ctx.db.db
+      .insert(mediaItems)
+      .values(
+        ['Eager', 'Late', 'Rated', 'Disliked'].map((title, i) => ({
+          mediaType: 'tv' as const,
+          tmdbId: 9100 + i,
+          title,
+          originalTitle: title,
+          seasons: [
+            {
+              seasonNumber: 1,
+              name: 'Season 1',
+              episodeCount: 4,
+              airDate: '2026-04-01',
+              isSpecials: false,
+            },
+          ],
+        })),
+      )
+      .returning();
+    const id = (title: string) => rows.find((r) => r.title === title)?.id as string;
+    const tick = (title: string, watchedOn: string) =>
+      ctx.db.db.insert(episodeWatches).values(
+        [1, 2, 3, 4].map((episodeNumber) => ({
+          mediaItemId: id(title),
+          seasonNumber: 1,
+          episodeNumber,
+          watchedOn,
+        })),
+      );
+    // Every episode airs on 1 April.
+    const tvSeason = vi.spyOn(ctx.provider, 'tvSeason').mockImplementation(async (tmdbId) => ({
+      tmdbId,
+      seasonNumber: 1,
+      name: 'Season 1',
+      overview: '',
+      airDate: '2026-04-01',
+      posterPath: null,
+      episodes: [1, 2, 3, 4].map((episodeNumber) => ({
+        episodeNumber,
+        name: '',
+        overview: '',
+        airDate: '2026-04-01',
+        runtimeMinutes: null,
+        stillPath: null,
+        voteAverage: null,
+        voteCount: 0,
+      })),
+    }));
+    await tick('Late', '2026-06-01');
+    await tick('Eager', '2026-04-02');
+    await tick('Disliked', '2026-04-02');
+    await ctx.db.db.insert(watchEntries).values([
+      { mediaItemId: id('Rated'), watchedOn: '2026-05-01', season: 1, rating: 10 },
+      { mediaItemId: id('Rated'), watchedOn: '2026-05-02', season: 2, rating: 7 },
+      { mediaItemId: id('Disliked'), watchedOn: '2026-05-01', rating: 2 },
+    ]);
+    const liked = async () => (await wrapped(2026)).body.likedSeries;
+    expect(await liked()).toMatchObject([
+      { title: 'Rated', rating: 8.5, onTime: 0 },
+      { title: 'Eager', rating: null, onTime: 4 },
+      { title: 'Late', rating: null, onTime: 0 },
+      { title: 'Disliked', rating: 2, onTime: 4 },
+    ]);
+
+    // Without air dates the ratings still rank the list.
+    tvSeason.mockRejectedValue(new Error('TMDB is down'));
+    expect((await liked())[0]).toMatchObject({ title: 'Rated' });
+    tvSeason.mockRestore();
   });
 
   it('finds a binge but not an imported day, and a rewatch', async () => {

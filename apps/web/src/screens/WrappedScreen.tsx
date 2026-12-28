@@ -3,6 +3,7 @@ import { CalendarDots, type Icon, ShareNetwork, Sparkle } from '@phosphor-icons/
 import {
   formatPlaytime,
   todayLocalDateString,
+  type WrappedLikedSeries,
   WrappedParamsSchema,
   type WrappedResponse,
   type WrappedTitle,
@@ -160,11 +161,12 @@ function YearInNumbers({ data, today }: { data: WrappedResponse; today: string }
         <MonthChart months={data.months} />
 
         <div className="grid grid-cols-1 gap-10 md:-mb-10 md:grid-cols-2 md:gap-0">
-          {data.topSeries.length > 0 && (
+          {data.likedSeries.length > 0 && (
             <TopList
-              title="Most watched series"
-              titles={data.topSeries}
-              value={(t) => plural(t.episodes, 'episode')}
+              title="Series you liked most"
+              subtitle="By your rating, and how soon you watched each episode"
+              titles={data.likedSeries}
+              value={likedReason}
             />
           )}
           {data.topGames.length > 0 && (
@@ -344,18 +346,28 @@ function TitleRow({
   );
 }
 
-function TopList({
+function likedReason({ rating, onTime, episodes }: WrappedLikedSeries): string {
+  const watched =
+    onTime > 0
+      ? `${onTime} of ${plural(episodes, 'episode')} as ${episodes === 1 ? 'it' : 'they'} aired`
+      : episodes > 0 && plural(episodes, 'episode');
+  return [rating !== null && `${rating}/10`, watched].filter(Boolean).join(' · ');
+}
+
+function TopList<T extends WrappedTitle>({
   title,
+  subtitle,
   titles,
   value,
 }: {
   title: string;
-  titles: WrappedTitle[];
-  value: (t: WrappedTitle) => string;
+  subtitle?: string;
+  titles: T[];
+  value: (t: T) => string;
 }) {
   return (
     <section aria-label={title} className="md:mb-10">
-      <ShelfHeader title={title} />
+      <ShelfHeader title={title} subtitle={subtitle} />
       <div className="safe-x">
         <ol className="card m-0 list-none overflow-hidden p-0">
           {titles.map((t, i) => (

@@ -5,6 +5,7 @@ import {
   WRAPPED_FAVOURITES_LIMIT,
   WRAPPED_LIST_LIMIT,
   type WrappedHabits,
+  type WrappedLikedSeries,
   type WrappedResponse,
   type WrappedTitle,
 } from '@seen/shared';
@@ -15,8 +16,10 @@ import {
   type MediaItemRow,
   mediaItems,
   playSessions,
+  type WatchEntryRow,
   watchEntries,
 } from '../db/schema.js';
+import type { MetadataProvider } from './metadata/provider.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_DISAGREEMENT = 2;
@@ -53,6 +56,31 @@ function longestStreak(days: string[]): WrappedResponse['streak'] {
   return best;
 }
 
+/** A series without a rating is worth 6.5, and up to 8.5 when the owner could not wait for it. */
+const SERIES_UNRATED = 6.5;
+const HASTE_UNRATED = 2;
+/** With a rating, haste only orders series of equal rating: it is less than the smallest step. */
+const HASTE_RATED = 0.09;
+/** How long a request waits for air dates. Later answers stay in the provider's cache. */
+const AIR_DATES_BUDGET_MS = 3000;
+
+/**
+ * How much watching an episode this many days after it aired says that the owner could not wait. The
+ * day after counts in full: a series that airs in the evening in America is out at night in Europe.
+ */
+const haste = (days: number) => (days <= 1 ? 1 : days <= 3 ? 0.5 : 0);
+
+/** The rating of the whole series when there is one, or else the average of its seasons. */
+function seriesRating(logs: WatchEntryRow[]): number | null {
+  const bySeason = new Map<number | null, number>();
+  for (const l of logs) if (l.rating !== null) bySeason.set(l.season, l.rating);
+  const whole = bySeason.get(null);
+  if (whole !== undefined) return whole;
+  if (bySeason.size === 0) return null;
+  const sum = [...bySeason.values()].reduce((a, b) => a + b, 0);
+  return Math.round((sum / bySeason.size) * 10) / 10;
+}
+
 const BINGE_MIN = 4;
 /** More episodes of one series on one day than this is an import or a catch-up, not an evening. */
 const BINGE_MAX = 16;
@@ -71,7 +99,10 @@ function top<K>(counts: Map<K, number>): [K, number] | null {
 
 /** Summarises one calendar year of the owner's activity. */
 export class WrappedService {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly provider: Pick<MetadataProvider, 'tvSeason'>,
+  ) {}
 
   async forYear(year: number): Promise<WrappedResponse> {
     const from = `${year}-01-01`;
@@ -165,6 +196,34 @@ export class WrappedService {
         firstOn: firstOn.get(id) as string,
       };
     });
+    const airDates = await this.airDates(year, ticks, itemById);
+    const lags = new Map<string, number[]>();
+    for (const t of ticks) {
+      const airedOn = airDates.get(`${t.mediaItemId}:${t.seasonNumber}:${t.episodeNumber}`);
+      if (!airedOn) continue;
+      const days = dayNumber(t.watchedOn) - dayNumber(airedOn);
+      lags.set(t.mediaItemId, [...(lags.get(t.mediaItemId) ?? []), days]);
+    }
+    const likedSeries = titles
+      .filter((t) => t.mediaType === 'tv' && (t.rating !== null || t.episodes > 0))
+      .map((t) => {
+        const rating = seriesRating(logs.filter((l) => l.mediaItemId === t.id));
+        const waits = lags.get(t.id) ?? [];
+        // Divided by two more than the episodes, so one quick episode does not decide it.
+        const eager = waits.reduce((n, days) => n + haste(days), 0) / (t.episodes + 2);
+        const series: WrappedLikedSeries = {
+          ...t,
+          rating,
+          onTime: waits.filter((days) => days <= 1).length,
+        };
+        const score =
+          rating === null ? SERIES_UNRATED + eager * HASTE_UNRATED : rating + eager * HASTE_RATED;
+        return { series, score };
+      })
+      .sort((a, b) => b.score - a.score || b.series.episodes - a.series.episodes)
+      .slice(0, WRAPPED_LIST_LIMIT)
+      .map((s) => s.series);
+
     // Titles without a rating come after those the owner liked, and before those they did not.
     const best = titles
       .slice()
@@ -240,6 +299,7 @@ export class WrappedService {
       months: months.map((m) => m.size),
       favourites: best.filter((t) => t.rating !== null).slice(0, WRAPPED_FAVOURITES_LIMIT),
       topMovies: best.filter((t) => t.mediaType === 'movie').slice(0, WRAPPED_LIST_LIMIT),
+      likedSeries,
       topSeries: titles
         .filter((t) => t.episodes > 0)
         .sort((a, b) => b.episodes - a.episodes)
@@ -258,6 +318,33 @@ export class WrappedService {
         rated.filter((t) => gap(t) >= MIN_DISAGREEMENT).sort((a, b) => gap(b) - gap(a))[0] ?? null,
       habits: titles.length > 0 ? habits : null,
     };
+  }
+
+  /**
+   * Air dates of the ticked episodes, by `item:season:episode`. Only seasons that started this year
+   * or the year before are asked for: an older one was not watched as it aired. A season that fails
+   * or takes too long is left out, and then the rating alone ranks its series.
+   */
+  private async airDates(
+    year: number,
+    ticks: { mediaItemId: string; seasonNumber: number }[],
+    items: Map<string, MediaItemRow>,
+  ): Promise<Map<string, string>> {
+    const dates = new Map<string, string>();
+    const wanted = new Set(ticks.map((t) => `${t.mediaItemId}:${t.seasonNumber}`));
+    const jobs = [...wanted].map(async (key) => {
+      const [id = '', number = ''] = key.split(':');
+      const item = items.get(id);
+      const season = item?.seasons?.find((s) => s.seasonNumber === Number(number));
+      if (!item || !season?.airDate || season.airDate < `${year - 1}-01-01`) return;
+      const { episodes } = await this.provider.tvSeason(item.tmdbId, season.seasonNumber);
+      for (const e of episodes) if (e.airDate) dates.set(`${key}:${e.episodeNumber}`, e.airDate);
+    });
+    await Promise.race([
+      Promise.allSettled(jobs),
+      new Promise<void>((resolve) => setTimeout(resolve, AIR_DATES_BUDGET_MS).unref?.()),
+    ]);
+    return new Map(dates);
   }
 
   private async years(): Promise<number[]> {

@@ -34,6 +34,7 @@ const base: WrappedResponse = {
   months: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   favourites: [dune],
   topMovies: [],
+  likedSeries: [],
   topSeries: [],
   topGames: [],
   genres: [],

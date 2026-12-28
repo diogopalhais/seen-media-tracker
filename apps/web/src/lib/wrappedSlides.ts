@@ -78,12 +78,12 @@ export const MONTHS = [
 
 type Kind = 'movies' | 'shows' | 'games';
 
-/** The top titles of one kind, or its favourites in a year without episodes or play time. */
+/** The top titles of one kind, or its favourites in a year without such a list. */
 function titlesOf(data: WrappedResponse, kind: Kind): WrappedTitle[] {
   const [list, type] = (
     {
       movies: [data.topMovies, 'movie'],
-      shows: [data.topSeries, 'tv'],
+      shows: [data.likedSeries, 'tv'],
       games: [data.topGames, 'game'],
     } as const
   )[kind];
@@ -429,6 +429,10 @@ const HERO = { x: MARGIN, y: 296, w: 416, h: 624 };
 
 const score = (t: WrappedTitle) => (t.rating === null ? '' : `${t.rating}/10`);
 
+/** Says why a series without a rating is on the list, when most of it was watched as it aired. */
+const eagerness = (t: WrappedTitle & { onTime?: number }) =>
+  t.onTime && t.onTime * 2 >= t.episodes ? `${t.onTime} of ${t.episodes} as they aired` : '';
+
 interface KindStyle {
   headline: (data: WrappedResponse) => string;
   line: (data: WrappedResponse) => string;
@@ -458,9 +462,9 @@ const KINDS: Record<Kind, KindStyle> = {
     headline: ({ totals }) => plural(totals.series, 'show'),
     line: ({ totals }) =>
       totals.episodes > 0
-        ? `${totals.episodes.toLocaleString('en-GB')} ${totals.episodes === 1 ? 'episode' : 'episodes'}. Just one more.`
-        : 'Just one more episode.',
-    value: (t) => (t.episodes > 0 ? plural(t.episodes, 'episode') : score(t)),
+        ? `${totals.episodes.toLocaleString('en-GB')} ${totals.episodes === 1 ? 'episode' : 'episodes'}. These I liked most.`
+        : 'These I liked most.',
+    value: (t) => score(t) || eagerness(t) || (t.episodes > 0 ? plural(t.episodes, 'episode') : ''),
     // Light that leaves the screen in rings.
     light: (x, y) => {
       const d = boxDistance(x, y, HERO, 20) + hills(x, y, 360, 5) * 90;
@@ -748,7 +752,7 @@ function drawTotal(p: Page) {
 
 /** The title whose poster lights a slide, and the hue for one without a usable poster. */
 function sourceOf(id: SlideId, data: WrappedResponse): [WrappedTitle | null | undefined, number] {
-  const { favourites, habits, topSeries, topGames, first } = data;
+  const { favourites, habits, likedSeries, topGames, first } = data;
   switch (id) {
     case 'movies':
     case 'shows':
@@ -759,9 +763,9 @@ function sourceOf(id: SlideId, data: WrappedResponse): [WrappedTitle | null | un
     case 'habits':
       return [habits?.binge?.title ?? favourites[4], 330];
     case 'genres':
-      return [favourites[3] ?? topSeries[1], 300];
+      return [favourites[3] ?? likedSeries[1], 300];
     case 'months':
-      return [favourites[2] ?? topSeries[2], 230];
+      return [favourites[2] ?? likedSeries[2], 230];
     case 'total':
       return [first ?? topGames[0], 60];
     case 'favourite':

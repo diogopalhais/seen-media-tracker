@@ -17,6 +17,7 @@ const data: WrappedResponse = {
   months: Array(12).fill(0),
   favourites: [],
   topMovies: [],
+  likedSeries: [],
   topSeries: [],
   topGames: [],
   genres: [],

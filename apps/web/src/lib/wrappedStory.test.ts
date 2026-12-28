@@ -31,6 +31,7 @@ const year: WrappedResponse = {
   months: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   favourites: [],
   topMovies: [],
+  likedSeries: [{ ...title, onTime: 0 }],
   topSeries: [title],
   topGames: [],
   genres: [],
@@ -67,7 +68,7 @@ describe('slides', () => {
   const ids = (data: WrappedResponse) => slidesFor(data).map((s) => s.id);
 
   it('leave out what the year has too little data for', () => {
-    expect(ids({ ...year, topSeries: [] })).toEqual(['summary', 'total']);
+    expect(ids({ ...year, likedSeries: [] })).toEqual(['summary', 'total']);
   });
 
   it('give movies, shows and games one each', () => {
@@ -83,6 +84,6 @@ describe('slides', () => {
   });
 
   it('use the favourites of a kind that has no list', () => {
-    expect(ids({ ...year, topSeries: [], favourites: [title] })).toContain('shows');
+    expect(ids({ ...year, likedSeries: [], favourites: [title] })).toContain('shows');
   });
 });
