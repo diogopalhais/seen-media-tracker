@@ -23,6 +23,7 @@ import { pushRoutes } from './routes/push.js';
 import { searchRoutes } from './routes/search.js';
 import { steamRoutes } from './routes/steam.js';
 import { watchRoutes } from './routes/watches.js';
+import { watchlistRoutes } from './routes/watchlist.js';
 import { wrappedRoutes } from './routes/wrapped.js';
 import { LibraryRepository } from './services/library.js';
 import type { MetadataProvider } from './services/metadata/provider.js';
@@ -32,6 +33,7 @@ import { type RefreshOptions, SnapshotRefresher } from './services/refresh.js';
 import { SessionService } from './services/sessions.js';
 import { SlidingWindow } from './services/sliding-window.js';
 import { SteamRepository, type SteamSource, SteamSync } from './services/steam.js';
+import { WatchlistRepository } from './services/watchlist.js';
 import { WrappedService } from './services/wrapped.js';
 import type { AppEnv } from './types.js';
 
@@ -71,6 +73,7 @@ export function createApp(deps: AppDeps): AppBundle {
   const nowMs = () => now().getTime();
   const sessions = new SessionService(deps.db, now);
   const library = new LibraryRepository(deps.db);
+  const watchlist = new WatchlistRepository(deps.db);
   const refresher = new SnapshotRefresher(
     library,
     deps.provider,
@@ -168,11 +171,15 @@ export function createApp(deps: AppDeps): AppBundle {
       features: deps.features ?? { games: true, steam: steamSync !== null },
     }),
   );
-  app.route('/api/v1', searchRoutes({ provider: deps.provider, library, requireAuth }));
+  app.route('/api/v1', searchRoutes({ provider: deps.provider, library, watchlist, requireAuth }));
   app.route('/api/v1', watchRoutes({ provider: deps.provider, library, requireAuth, now }));
   app.route(
     '/api/v1',
     libraryRoutes({ library, provider: deps.provider, requireAuth, now, refresher }),
+  );
+  app.route(
+    '/api/v1',
+    watchlistRoutes({ provider: deps.provider, library, watchlist, requireAuth, now }),
   );
   app.route('/api/v1', importRoutes({ provider: deps.provider, library, requireAuth, now }));
   app.route('/api/v1', pushRoutes({ service: pushService, repo: pushRepo, requireAuth, now }));

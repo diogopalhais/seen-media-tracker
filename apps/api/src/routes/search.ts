@@ -32,12 +32,14 @@ import {
   type ProviderSearchResult,
   releaseYear,
 } from '../services/metadata/provider.js';
+import type { WatchlistRepository } from '../services/watchlist.js';
 import type { AppEnv } from '../types.js';
 import { validate } from '../validate.js';
 
 export interface SearchDeps {
   provider: MetadataProvider;
   library: LibraryRepository;
+  watchlist: WatchlistRepository;
   requireAuth: MiddlewareHandler<AppEnv>;
 }
 
@@ -100,8 +102,27 @@ function singlePage(pageData: ProviderSearchPage) {
   };
 }
 
-function toSearchResult(r: ProviderSearchResult, membership: Map<string, string>): SearchResult {
-  const itemId = membership.get(membershipKey(r.mediaType, r.tmdbId)) ?? null;
+/** The owner's titles among a set of results. */
+interface Membership {
+  /** Library item id by `membershipKey`. */
+  library: Map<string, string>;
+  watchlist: Set<string>;
+}
+
+async function membershipOf(
+  deps: Pick<SearchDeps, 'library' | 'watchlist'>,
+  results: ProviderSearchResult[],
+): Promise<Membership> {
+  const [library, watchlist] = await Promise.all([
+    deps.library.membership(results),
+    deps.watchlist.membership(results),
+  ]);
+  return { library, watchlist };
+}
+
+function toSearchResult(r: ProviderSearchResult, membership: Membership): SearchResult {
+  const key = membershipKey(r.mediaType, r.tmdbId);
+  const itemId = membership.library.get(key) ?? null;
   return {
     tmdbId: r.tmdbId,
     mediaType: r.mediaType,
@@ -114,15 +135,8 @@ function toSearchResult(r: ProviderSearchResult, membership: Map<string, string>
     tmdbRating: toTmdbRating(r.voteAverage, r.voteCount),
     inLibrary: itemId !== null,
     libraryItemId: itemId,
+    inWatchlist: membership.watchlist.has(key),
   };
-}
-
-async function withMembership(
-  library: LibraryRepository,
-  results: ProviderSearchResult[],
-): Promise<SearchResult[]> {
-  const membership = await library.membership(results);
-  return results.map((r) => toSearchResult(r, membership));
 }
 
 export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
@@ -146,7 +160,8 @@ export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
     } catch (err) {
       mapProviderError(err);
     }
-    const results = await withMembership(deps.library, data.results);
+    const membership = await membershipOf(deps, data.results);
+    const results = data.results.map((r) => toSearchResult(r, membership));
     const body: SearchResponse = { results, page, hasMore: data.hasMore };
     return c.json(body, 200);
   });
@@ -174,7 +189,7 @@ export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
     const [trendingGames, topGames] = gameLists.map((l) =>
       l.slice(0, SEARCH_PAGE_SIZE),
     ) as typeof gameLists;
-    const membership = await deps.library.membership([
+    const membership = await membershipOf(deps, [
       ...trending,
       ...popularMovies,
       ...popularTv,
@@ -241,7 +256,10 @@ export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
       } catch (err) {
         mapProviderError(err);
       }
-      const membership = await deps.library.membershipFor(mediaType, tmdbId);
+      const [membership, saved] = await Promise.all([
+        deps.library.membershipFor(mediaType, tmdbId),
+        deps.watchlist.membership([{ mediaType, tmdbId }]),
+      ]);
       const body: TitleDetails = {
         mediaType,
         tmdbId,
@@ -271,6 +289,7 @@ export function searchRoutes(deps: SearchDeps): Hono<AppEnv> {
         rating: membership.rating,
         inLibrary: membership.inLibrary,
         libraryItemId: membership.libraryItemId,
+        inWatchlist: saved.size > 0,
       };
       return c.json(body, 200);
     },

@@ -45,6 +45,10 @@ import {
   TraktImportResultSchema,
   type UpdateLibraryItemRequest,
   type UpdateWatchRequest,
+  type WatchlistItem,
+  WatchlistItemSchema,
+  type WatchlistResponse,
+  WatchlistResponseSchema,
   type WatchMutationResponse,
   WatchMutationResponseSchema,
   type WrappedResponse,
@@ -219,6 +223,16 @@ export const api = {
       body,
       schema: LibraryItemDetailSchema,
     }),
+
+  watchlist: () =>
+    request<WatchlistResponse>('/api/v1/watchlist', { schema: WatchlistResponseSchema }),
+  addToWatchlist: (mediaType: MediaType, tmdbId: number) =>
+    request<WatchlistItem>(`/api/v1/watchlist/${mediaType}/${tmdbId}`, {
+      method: 'PUT',
+      schema: WatchlistItemSchema,
+    }),
+  removeFromWatchlist: (mediaType: MediaType, tmdbId: number) =>
+    request<void>(`/api/v1/watchlist/${mediaType}/${tmdbId}`, { method: 'DELETE' }),
 
   steamStatus: () => request<SteamStatus>('/api/v1/steam/status', { schema: SteamStatusSchema }),
   steamSync: () =>

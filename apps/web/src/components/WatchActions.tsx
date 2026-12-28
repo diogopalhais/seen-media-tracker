@@ -8,7 +8,7 @@ import {
   type WatchMutationResponse,
   watchVerb,
 } from '@seen/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
@@ -39,6 +39,8 @@ export interface WatchActionsProps {
    * screens. When given, the primary button says where they are instead of whether a log exists.
    */
   series?: { standing: SeriesStanding; basePath: string } | null;
+  /** Saves the title for later. Shown below the main actions until the title is started. */
+  watchlist?: ReactNode;
 }
 
 /**
@@ -53,6 +55,7 @@ export function WatchActions({
   loading = false,
   onCreated,
   series = null,
+  watchlist,
 }: WatchActionsProps) {
   const logWatch = useLogWatchMutation();
   const updateWatch = useUpdateWatchMutation();
@@ -246,6 +249,8 @@ export function WatchActions({
           </>
         )}
       </div>
+
+      {!watched && watchlist}
 
       {watched && entries.length > 0 && (
         <div id="inline-rating" className="disclosure w-full max-w-md" data-open={rateOpen}>

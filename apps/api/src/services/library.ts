@@ -169,7 +169,8 @@ const episodesWatched = () => sql<number>`(
 const minutesPlayed = () => sql<number>`(
   select coalesce(sum(ps.minutes), 0)::int from ${playSessions} ps where ps.media_item_id = ${itemId})`;
 
-const hasActivity = () => sql`(
+/** The item has a log, an episode tick or play time. */
+export const hasActivity = () => sql`(
   exists (select 1 from ${watchEntries} w where w.media_item_id = ${itemId})
   or exists (select 1 from ${episodeWatches} ew where ew.media_item_id = ${itemId})
   or exists (select 1 from ${playSessions} ps where ps.media_item_id = ${itemId}))`;
@@ -268,7 +269,7 @@ export class LibraryRepository {
   async membershipFor(
     mediaType: MediaType,
     tmdbId: number,
-  ): Promise<LibraryMembership & { rating: number | null }> {
+  ): Promise<Omit<LibraryMembership, 'inWatchlist'> & { rating: number | null }> {
     const [row] = await this.db
       .select({ id: mediaItems.id, rating: displayedRating() })
       .from(mediaItems)
@@ -286,6 +287,16 @@ export class LibraryRepository {
       .where(and(eq(mediaItems.mediaType, mediaType), eq(mediaItems.tmdbId, tmdbId)))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Whether the owner has any activity on a title. */
+  async isStarted(mediaType: MediaType, tmdbId: number): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: mediaItems.id })
+      .from(mediaItems)
+      .where(and(eq(mediaItems.mediaType, mediaType), eq(mediaItems.tmdbId, tmdbId), hasActivity()))
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** Creates the snapshot on first watch, or refreshes it when the title already exists. */

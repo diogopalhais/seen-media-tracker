@@ -125,6 +125,8 @@ export type MediaItem = z.infer<typeof MediaItemSchema>;
 export const LibraryMembershipSchema = z.object({
   inLibrary: z.boolean(),
   libraryItemId: z.string().nullable(),
+  /** Saved for later and not started. Missing in replies of older API versions. */
+  inWatchlist: z.boolean().default(false),
 });
 export type LibraryMembership = z.infer<typeof LibraryMembershipSchema>;
 

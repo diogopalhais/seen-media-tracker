@@ -13,8 +13,9 @@ import { EmptyState } from '../components/ui/Media.js';
 import { Screen } from '../components/ui/NavBar.js';
 import { HeroSkeleton } from '../components/ui/Skeleton.js';
 import { WatchActions } from '../components/WatchActions.js';
+import { WatchlistButton } from '../components/WatchlistButton.js';
 import { ApiError } from '../lib/api.js';
-import { useBack } from '../lib/nav.js';
+import { titleTab, useBack } from '../lib/nav.js';
 import { posterKey, usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
@@ -24,8 +25,7 @@ export function TitleScreen() {
   const mediaType = MediaTypeSchema.safeParse(params.mediaType);
   const tmdbId = Number(params.tmdbId);
   const valid = mediaType.success && Number.isInteger(tmdbId) && tmdbId > 0;
-  const base = useLocation().pathname.startsWith('/discover') ? '/discover' : '/search';
-  const backLabel = base === '/discover' ? 'Discover' : 'Search';
+  const { root: base, label: backLabel } = titleTab(useLocation().pathname);
   const back = useBack(base);
   const navigate = useNavigate();
   const query = useTitleQuery(valid ? mediaType.data : undefined, valid ? tmdbId : undefined);
@@ -107,6 +107,7 @@ export function TitleScreen() {
             detail={libraryItem.data}
             loading={Boolean(t.libraryItemId) && libraryItem.isPending}
             series={standing ? { standing, basePath: `${base}/tv/${t.tmdbId}` } : null}
+            watchlist={!t.inLibrary && <WatchlistButton title={t} />}
           />
         }
       />

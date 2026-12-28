@@ -16,6 +16,7 @@ const result = (mediaType: SearchResult['mediaType'], id: number, title: string)
   tmdbRating: { average: null, count: 0 },
   inLibrary: false,
   libraryItemId: null,
+  inWatchlist: false,
 });
 
 const data = {

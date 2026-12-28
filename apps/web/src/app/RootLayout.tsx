@@ -1,4 +1,4 @@
-import { Compass, FilmStrip, Gear, MagnifyingGlass } from '@phosphor-icons/react';
+import { BookmarkSimple, Compass, FilmStrip, Gear, MagnifyingGlass } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
@@ -28,10 +28,12 @@ import { SearchScreen } from '../screens/SearchScreen.js';
 import { SeasonScreen } from '../screens/SeasonScreen.js';
 import { SettingsScreen } from '../screens/SettingsScreen.js';
 import { TitleScreen } from '../screens/TitleScreen.js';
+import { WatchlistScreen } from '../screens/WatchlistScreen.js';
 import { WrappedScreen } from '../screens/WrappedScreen.js';
 
 const TABS: TabDefinition[] = [
   { id: 'library', label: 'Library', icon: FilmStrip, rootPath: '/library' },
+  { id: 'watchlist', label: 'Watchlist', icon: BookmarkSimple, rootPath: '/watchlist' },
   { id: 'discover', label: 'Discover', icon: Compass, rootPath: '/discover' },
   { id: 'search', label: 'Search', icon: MagnifyingGlass, rootPath: '/search' },
   { id: 'settings', label: 'Settings', icon: Gear, rootPath: '/settings' },
@@ -48,6 +50,13 @@ const TAB_ROUTES: Record<string, ReactNode> = {
       <Route path="/library/wrapped/:year" element={<WrappedScreen />} />
       <Route path="/library/:itemId" element={<LibraryItemScreen />} />
       <Route path="/library/:itemId/season/:seasonNumber" element={<SeasonScreen />} />
+    </>
+  ),
+  watchlist: (
+    <>
+      <Route path="/watchlist" element={<WatchlistScreen />} />
+      <Route path="/watchlist/:mediaType/:tmdbId" element={<TitleScreen />} />
+      <Route path="/watchlist/tv/:tmdbId/season/:seasonNumber" element={<SeasonScreen />} />
     </>
   ),
   discover: (

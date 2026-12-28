@@ -19,6 +19,7 @@ It is for one person: one owner, one password, no accounts. You host it yourself
 
 - **Continue watching:** the next episode of each series you follow, with one tap to mark it watched.
 - **New seasons:** series you finished that have another season out, or one that starts within two weeks.
+- **Watchlist:** save movies, series and games for later. A title leaves the list when you log it or start it.
 - **Log and rate:** a date, a rating out of 10 and a private note for each watch, including rewatches.
 - **Discover and search:** trending and popular titles, with a mark on those already in your library.
 - **Yearly wrapped:** your year in numbers, with stamps for your habits and a set of pictures to share on Instagram or X.

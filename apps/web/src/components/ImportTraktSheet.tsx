@@ -81,6 +81,7 @@ export function ImportTraktSheet({
         qc.invalidateQueries({ queryKey: queryKeys.libraryAll }),
         qc.invalidateQueries({ queryKey: queryKeys.searchAll }),
         qc.invalidateQueries({ queryKey: queryKeys.discover }),
+        qc.invalidateQueries({ queryKey: queryKeys.watchlist }),
         qc.invalidateQueries({ queryKey: ['library-item'] }),
         qc.invalidateQueries({ queryKey: ['title'] }),
       ]);

@@ -154,6 +154,24 @@ export const playSessions = pgTable(
   ],
 );
 
+/** Titles saved to watch or play later. Separate from `media_items`, where a row means "in the library". */
+export const watchlist = pgTable(
+  'watchlist',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    mediaType: mediaTypeEnum('media_type').notNull(),
+    // Provider id, as in `media_items`: TMDB for movies and series, IGDB for games.
+    tmdbId: integer('tmdb_id').notNull(),
+    title: text('title').notNull(),
+    releaseDate: date('release_date', { mode: 'string' }),
+    posterPath: text('poster_path'),
+    tmdbVoteAverage: real('tmdb_vote_average'),
+    tmdbVoteCount: integer('tmdb_vote_count'),
+    addedAt: timestamp('added_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('watchlist_type_tmdb_uidx').on(t.mediaType, t.tmdbId)],
+);
+
 export const sessions = pgTable(
   'sessions',
   {
@@ -193,3 +211,4 @@ export type SessionRow = typeof sessions.$inferSelect;
 export type EpisodeWatchRow = typeof episodeWatches.$inferSelect;
 export type SteamGameRow = typeof steamGames.$inferSelect;
 export type PlaySessionRow = typeof playSessions.$inferSelect;
+export type WatchlistRow = typeof watchlist.$inferSelect;
