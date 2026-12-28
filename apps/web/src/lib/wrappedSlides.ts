@@ -2,6 +2,7 @@ import anybodyExtended from '@fontsource-variable/anybody/files/anybody-latin-ex
 import anybody from '@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2?url';
 import { formatPlaytime, type WrappedResponse, type WrappedTitle } from '@seen/shared';
 import { plural } from './format.js';
+import { blocksWidth, drawBlocks, hasBlocks } from './wrappedBlocks.js';
 import {
   createSurface,
   creditLine,
@@ -16,33 +17,40 @@ import {
   yearCovers,
   yearSummary,
 } from './wrappedImage.js';
-import {
-  boxDistance,
-  contours,
-  hills,
-  type Light,
-  type Palette,
-  paintLight,
-  paletteOf,
-  smooth,
-} from './wrappedLight.js';
 import { stampsFor } from './wrappedStory.js';
 
 /**
- * The set of pictures to share. Each one is a dark room lit by one title of the year: the light has
- * the colours of its poster and a shape that says something about the slide. The words and covers sit
- * in a box of 1080 × 1210, which fits both a post and the part of a story that Instagram leaves
- * uncovered; the light runs past it to the edges.
+ * The set of pictures to share: flat colours on black, with the numbers and words of the year in
+ * block letters. The words and covers sit in a box of 1080 × 1210, which fits both a post and the
+ * part of a story that Instagram leaves uncovered. In a story, the slide's main word also runs off
+ * the top and the bottom.
  */
 
 const WIDTH = 1080;
 const BOX = 1210;
 const BOX_TOP: Record<ShareFormat, number> = { story: 305, post: 70 };
-const CENTER = WIDTH / 2;
 const MARGIN = 72;
 const RIGHT = WIDTH - MARGIN;
 const INNER = WIDTH - MARGIN * 2;
-const WHITE = '#fbfbfa';
+
+const CREAM = '#fff6c9';
+const SOFT = '#bdb8a2';
+const RED = '#ff3b30';
+const GREEN = '#0a8a62';
+const YELLOW = '#ffc22e';
+const BLUE = '#2f62f0';
+const LIME = '#b6e005';
+const LILAC = '#7f86e0';
+const ORANGE = '#ff6a2b';
+/** Shapes behind the words. */
+const SHADE = '#1d1b15';
+
+interface Theme {
+  main: string;
+  accent: string;
+  /** The word that also fills the edges of a story. */
+  word: string;
+}
 
 export type SlideId =
   | 'summary'
@@ -139,7 +147,7 @@ interface Page extends Surface {
   height: number;
   /** The top edge of the whole picture, measured from the top of the box. */
   top: number;
-  palette: Palette;
+  theme: Theme;
 }
 
 function text(
@@ -248,85 +256,76 @@ function displayName(
   return end - best.height * gap;
 }
 
-interface Quiet {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** The part of the light that stays: about 0.2 behind small words, 0.35 behind large ones. */
-  keep: number;
-}
-
-/** Fades the light behind the words, so they keep their contrast. */
-function hush(light: Light, areas: Quiet[]): Light {
-  return (x, y) => {
-    let open = 1;
-    for (const area of areas)
-      open = Math.min(open, area.keep + (1 - area.keep) * smooth(0, 190, boxDistance(x, y, area)));
-    return light(x, y) * open;
-  };
-}
-
-const FOOT: Quiet = { x: 0, y: BOX - 50, w: WIDTH, h: 50, keep: 0.2 };
-
-/** Film grain, which also keeps the dark gradients free of bands. */
-function grain({ ctx, top, height }: Page) {
-  const size = 256;
-  const tile = document.createElement('canvas');
-  tile.width = size;
-  tile.height = size;
-  const t = tile.getContext('2d');
-  if (!t) return;
-  const image = t.createImageData(size, size);
-  let n = 7;
-  for (let i = 0; i < image.data.length; i += 4) {
-    n = (n * 16807) % 2147483647;
-    const v = n & 255;
-    image.data[i] = v;
-    image.data[i + 1] = v;
-    image.data[i + 2] = v;
-    image.data[i + 3] = 22;
-  }
-  t.putImageData(image, 0, 0);
-  for (let y = top; y < top + height; y += size)
-    for (let x = 0; x < WIDTH; x += size) ctx.drawImage(tile, x, y);
-}
-
-/** Lights the whole picture. A large `cell` leaves the light in squares. */
-function room(p: Page, light: Light, quiet: Quiet[], cell = 4) {
-  const { ctx, top, height } = p;
-  const canvas = paintLight(p.palette, hush(light, [...quiet, FOOT]), {
-    width: WIDTH,
-    height,
-    top,
-    cell,
+/** Block letters with their top at `y`. They fill `width`, or keep their proportions. */
+function blocks(
+  p: Page,
+  value: string,
+  x: number,
+  y: number,
+  height: number,
+  options: {
+    width?: number;
+    fill?: string | ((i: number) => string);
+    dot?: string;
+  } = {},
+) {
+  const w = options.width ?? blocksWidth(value, height) * 1.2;
+  const box = { x, y, w, h: height };
+  drawBlocks(p.ctx, value, box, {
+    fill: options.fill ?? p.theme.main,
+    dot: options.dot ?? p.theme.accent,
   });
-  ctx.imageSmoothingEnabled = cell <= 8;
-  ctx.drawImage(canvas, 0, top, canvas.width * cell, canvas.height * cell);
-  ctx.imageSmoothingEnabled = true;
-  grain(p);
+}
+
+/** Black, and in a story the main word cropped by the edges above and below the box. */
+function backdrop(p: Page) {
+  const { ctx, top, height, theme } = p;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, top, WIDTH, height);
+  const above = -top - 60;
+  const below = top + height - BOX - 60;
+  if (above < 100) return;
+  const size = 560;
+  const style = { fill: SHADE, dot: theme.main };
+  const edge = (y: number, clipTop: number, clipHeight: number) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, clipTop, WIDTH, clipHeight);
+    ctx.clip();
+    drawBlocks(ctx, theme.word, { x: 0, y, w: WIDTH, h: size }, style);
+    ctx.restore();
+  };
+  edge(top + above - size, top, above);
+  edge(BOX + 60, BOX + 60, below);
 }
 
 /** The set's signature: the same line at the foot of every slide. */
 function footer(p: Page, artwork: WrappedTitle[] = []) {
   const y = BOX - 8;
   p.font(28, 500);
-  text(p, 'Tracked with', MARGIN, y, p.palette.soft);
-  const name = MARGIN + p.ctx.measureText('Tracked with ').width;
-  p.ctx.font = `800 normal 32px "${DISPLAY}", ${p.base}`;
-  text(p, 'Seen', name, y, p.palette.tint);
+  text(p, 'Tracked with', MARGIN, y, SOFT);
+  blocks(p, 'Seen', MARGIN + p.ctx.measureText('Tracked with ').width + 4, y - 25, 26, {
+    fill: CREAM,
+  });
   p.font(24, 500);
-  text(p, creditLine(artwork) || `My ${p.data.year}`, RIGHT, y, p.palette.soft, 'right');
+  text(p, creditLine(artwork) || `My ${p.data.year}`, RIGHT, y, SOFT, 'right');
 }
 
-async function cover(p: Page, title: WrappedTitle, x: number, y: number, w: number) {
+/** A cover cut like the letters: square, with one round corner. */
+async function cover(p: Page, title: WrappedTitle, x: number, y: number, w: number, corner = 1) {
   const { ctx } = p;
   const h = w * 1.5;
   const image = await p.load(title.posterUrl);
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.max(8, w / 22));
-  ctx.fillStyle = '#26262b';
+  ctx.roundRect(
+    x,
+    y,
+    w,
+    h,
+    [0, 1, 2, 3].map((i) => (i === corner % 4 ? w * 0.3 : 0)),
+  );
+  ctx.fillStyle = SHADE;
   ctx.fill();
   ctx.clip();
   if (image) drawCropped(ctx, image, x, y, w, h);
@@ -335,20 +334,11 @@ async function cover(p: Page, title: WrappedTitle, x: number, y: number, w: numb
     const lines = wrap(p, title.title, w - 24, 3);
     lines.forEach((line, i) => {
       const middle = y + h / 2 + (i - (lines.length - 1) / 2) * w * 0.13;
-      text(p, line, x + w / 2, middle, WHITE, 'center');
+      text(p, line, x + w / 2, middle, CREAM, 'center');
     });
   }
   ctx.restore();
 }
-
-/** The hills of a landscape seen from above, one line per height. */
-const landscape =
-  (seed: number, period = 0.3): Light =>
-  (x, y) => {
-    const warp = hills(x, y, 420, seed) * 260;
-    const height = hills(x + warp, y - warp, 520, seed + 1) + hills(x, y, 190, seed + 2) * 0.14;
-    return contours(height, period);
-  };
 
 /** The year's best in each group, for the lower half of the summary. */
 function highlights(data: WrappedResponse): { label: string; value: string }[] {
@@ -378,51 +368,69 @@ function highlights(data: WrappedResponse): { label: string; value: string }[] {
 
 async function drawSummary(p: Page) {
   const { data } = p;
-  const { tint, soft } = p.palette;
   const covers = yearCovers(data);
-  const land = landscape(data.year);
-  room(p, (x, y) => land(x, y) * 0.8, [{ x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.26 }]);
-  display(p, String(data.year), CENTER, 0, WHITE, {
-    width: INNER + 10,
-    height: 196,
-    align: 'center',
-  });
+  blocks(p, String(data.year), MARGIN, 0, 224, { width: INNER });
   const summary = yearSummary(data, p.today, 'shows');
   let size = 42;
   do p.font(size, 600);
   while (p.ctx.measureText(summary).width > INNER && --size > 24);
-  text(p, summary, CENTER, 262, tint, 'center');
+  text(p, summary, MARGIN, 284, CREAM);
 
-  const gap = 24;
-  const w = 232;
-  const left = CENTER - (covers.length * w + (covers.length - 1) * gap) / 2;
-  for (const [i, t] of covers.entries()) await cover(p, t, left + i * (w + gap), 304, w);
+  const gap = 12;
+  const w = 226;
+  for (const [i, t] of covers.entries()) await cover(p, t, MARGIN + i * (w + gap), 318, w, i);
+  // The room that the covers leave, in the shapes of the letters.
+  const left = MARGIN + covers.length * (w + gap);
+  if (left < RIGHT) bars(p, left, 318, RIGHT - left, w * 1.5);
 
   const stats = shareStats(data);
   const column = INNER / stats.length;
-  const space = { width: column - 30, height: 62 };
-  const height = Math.min(...stats.map((s) => sizeDisplay(p, s.value, space)));
+  const height = Math.min(
+    ...stats.map((s) => sizeDisplay(p, s.value, { width: column - 28, height: 58 })),
+  );
   stats.forEach((s, i) => {
-    const x = MARGIN + column * (i + 0.5);
-    display(p, s.value, x, 700, WHITE, { ...space, height, align: 'center' });
+    const x = MARGIN + column * i;
+    // Block letters need more height than this to be read, so small numbers use the typeface.
+    display(p, s.value, x, 700, [CREAM, YELLOW, LILAC, LIME][i] ?? CREAM, {
+      width: column - 28,
+      height,
+    });
     p.font(28, 500);
-    text(p, s.label, x, 700 + height + 44, soft, 'center', column - 12);
+    text(p, s.label, x, 802, SOFT, 'left', column - 12);
   });
 
-  p.ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
-  p.ctx.fillRect(MARGIN, 836, INNER, 2);
+  p.ctx.fillStyle = p.theme.accent;
+  p.ctx.fillRect(MARGIN, 834, INNER, 4);
   const half = (INNER - 40) / 2;
   highlights(data).forEach(({ label, value }, i) => {
     const x = MARGIN + (i % 2) * (half + 40);
-    const y = 884 + Math.floor(i / 2) * 104;
+    const y = 886 + Math.floor(i / 2) * 104;
     p.font(26, 500);
-    text(p, truncate(p.ctx, label, half), x, y, soft);
+    text(p, truncate(p.ctx, label, half), x, y, SOFT);
     let size = 36;
     do p.font(size, 700);
     while (p.ctx.measureText(value).width > half && --size > 29);
-    text(p, truncate(p.ctx, value, half), x, y + 44, WHITE);
+    text(p, truncate(p.ctx, value, half), x, y + 44, CREAM);
   });
   footer(p, covers);
+}
+
+/** A row of dots above upright bars. */
+function bars({ ctx, theme }: Page, x: number, y: number, w: number, h: number) {
+  const gap = 12;
+  const dots = Math.max(1, Math.round((w + gap) / (107 + gap)));
+  const size = (w + gap) / dots - gap;
+  for (let i = 0; i < dots; i++) {
+    ctx.fillStyle = [theme.accent, YELLOW, LILAC][i % 3] ?? CREAM;
+    ctx.beginPath();
+    ctx.arc(x + size / 2 + i * (size + gap), y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = GREEN;
+  const top = y + size + gap;
+  const step = (w + gap) / Math.round((dots * 5) / 2);
+  for (let left = x; left < x + w - 1; left += step)
+    ctx.fillRect(Math.round(left), top, Math.round(step - gap), y + h - top);
 }
 
 const HERO = { x: MARGIN, y: 296, w: 416, h: 624 };
@@ -437,8 +445,6 @@ interface KindStyle {
   headline: (data: WrappedResponse) => string;
   line: (data: WrappedResponse) => string;
   value: (t: WrappedTitle) => string;
-  light: Light;
-  cell?: number;
 }
 
 const KINDS: Record<Kind, KindStyle> = {
@@ -449,14 +455,6 @@ const KINDS: Record<Kind, KindStyle> = {
         ? `${formatPlaytime(totals.movieMinutes)} in the dark.`
         : 'All in the dark.',
     value: score,
-    // The beam of a projector that stands above the right corner.
-    light: (x, y) => {
-      const dx = 1240 - x;
-      const dy = y + 520;
-      const angle = Math.atan2(dy, dx) + hills(x, y, 500, 3) * 0.1;
-      const beam = contours(angle, 0.2) * (0.72 + 0.28 * contours(angle, 0.067));
-      return beam * (1.08 - Math.hypot(dx, dy) / 4200);
-    },
   },
   shows: {
     headline: ({ totals }) => plural(totals.series, 'show'),
@@ -465,11 +463,6 @@ const KINDS: Record<Kind, KindStyle> = {
         ? `${totals.episodes.toLocaleString('en-GB')} ${totals.episodes === 1 ? 'episode' : 'episodes'}. These I liked most.`
         : 'These I liked most.',
     value: (t) => score(t) || eagerness(t) || (t.episodes > 0 ? plural(t.episodes, 'episode') : ''),
-    // Light that leaves the screen in rings.
-    light: (x, y) => {
-      const d = boxDistance(x, y, HERO, 20) + hills(x, y, 360, 5) * 90;
-      return contours(d - 40, 170) * (1.05 - d / 2200);
-    },
   },
   games: {
     headline: ({ totals }) => plural(totals.games, 'game'),
@@ -478,230 +471,203 @@ const KINDS: Record<Kind, KindStyle> = {
         ? `${formatPlaytime(totals.playMinutes)} on Steam. Then one last round.`
         : 'Then one last round.',
     value: (t) => (t.minutes > 0 ? formatPlaytime(t.minutes) : score(t)),
-    // The same kind of landscape as the summary, at the resolution of an old game.
-    light: landscape(11, 0.34),
-    cell: 40,
   },
 };
 
 /** One kind of title: how many, the first of the list on a large cover, and the next four. */
 async function drawKind(p: Page, kind: Kind) {
-  const { tint, soft } = p.palette;
+  const { main, accent } = p.theme;
   const style = KINDS[kind];
   const [first, ...rest] = titlesOf(p.data, kind);
   if (!first) return;
   const x = HERO.x + HERO.w + 56;
-  room(
-    p,
-    style.light,
-    [
-      { x: 0, y: 0, w: WIDTH, h: 120, keep: 0.42 },
-      { x: 0, y: 190, w: 800, h: 40, keep: 0.24 },
-      { x: x + 30, y: HERO.y + 30, w: WIDTH, h: 760, keep: 0.2 },
-      { x: 0, y: HERO.y + HERO.h + 50, w: 520, h: 150, keep: 0.24 },
-    ],
-    style.cell,
-  );
-  display(p, style.headline(p.data), MARGIN, 0, WHITE, { width: INNER, height: 134 });
-  p.font(44, 600);
-  text(p, style.line(p.data), MARGIN, 232, tint);
+  const headline = style.headline(p.data);
+  const digits = headline.indexOf(' ');
+  blocks(p, headline, MARGIN, 0, 160, {
+    width: INNER,
+    fill: (i) => (i < digits ? CREAM : main),
+  });
+  p.font(42, 600);
+  text(p, style.line(p.data), MARGIN, 236, CREAM);
   await cover(p, first, HERO.x, HERO.y, HERO.w);
-  const end = displayName(p, first.title, MARGIN, HERO.y + HERO.h + 40, WHITE, {
+  const end = displayName(p, first.title, MARGIN, HERO.y + HERO.h + 40, CREAM, {
     width: HERO.w,
     height: 96,
   });
   p.font(34, 600);
-  text(p, style.value(first), MARGIN, end + 66, tint);
+  text(p, style.value(first), MARGIN, end + 66, accent);
 
   const step = 206;
   const w = 124;
   for (const [i, t] of rest.entries()) {
     const y = HERO.y + i * step;
-    await cover(p, t, x, y, w);
+    await cover(p, t, x, y, w, i);
     const left = x + w + 26;
     p.font(32, 700);
     const lines = wrap(p, t.title, RIGHT - left, 3);
     const value = style.value(t);
     const start = y + 93 - ((lines.length - 1) * 40 + (value ? 42 : 0)) / 2 + 11;
     lines.forEach((line, n) => {
-      text(p, line, left, start + n * 40, WHITE);
+      text(p, line, left, start + n * 40, CREAM);
     });
     p.font(30, 500);
-    text(p, value, left, start + lines.length * 40 + 2, soft);
+    text(p, value, left, start + lines.length * 40 + 2, SOFT);
   }
   footer(p, [first, ...rest]);
 }
 
-/** The favourite alone, with its own colours around it. */
+/** The favourite beside its rating: one large number, and ten dots to count. */
 async function drawFavourite(p: Page) {
+  const { ctx, theme } = p;
   const [first] = p.data.favourites;
-  if (!first) return;
-  const box = { x: CENTER - 280, y: 0, w: 560, h: 840 };
-  room(
-    p,
-    (x, y) => {
-      const d = boxDistance(x, y, box, 26) + hills(x, y, 300, 21) * 150 - 60;
-      return contours(d, 210) * (1.1 - Math.max(0, d) / 1500);
-    },
-    [{ x: 0, y: 900, w: WIDTH, h: 260, keep: 0.22 }],
-  );
-  await cover(p, first, box.x, box.y, box.w);
-  const end = displayName(p, first.title, CENTER, 906, WHITE, {
-    width: INNER,
-    height: 122,
-    align: 'center',
-  });
+  if (!first || first.rating === null) return;
+  const w = 550;
+  const h = w * 1.5;
+  await cover(p, first, MARGIN, 0, w, 3);
+  const x = MARGIN + w + 24;
+  const room = RIGHT - x;
+  const gap = 12;
+  const size = (room - gap * 4) / 5;
+  const dots = size * 2 + gap;
+  blocks(p, String(first.rating), x, 0, h - dots - 24, { width: room });
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = i < first.rating ? theme.accent : '#3a372c';
+    ctx.beginPath();
+    ctx.arc(
+      x + size / 2 + (i % 5) * (size + gap),
+      h - dots + size / 2 + Math.floor(i / 5) * (size + gap),
+      size / 2,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  const end = displayName(p, first.title, MARGIN, h + 60, CREAM, { width: INNER, height: 130 });
   p.font(38, 600);
-  const line = `My favourite of ${p.data.year}. ${first.rating} out of 10.`;
-  text(p, line, CENTER, end + 92, p.palette.tint, 'center');
+  text(p, `My favourite of ${p.data.year}.`, MARGIN, end + 84, SOFT);
   footer(p, [first]);
 }
 
-/** The genres as a stack of words. The more titles, the taller the word. */
+/** The genres as a wall of words. The more titles, the taller the word. */
 function drawGenres(p: Page) {
+  const { ctx } = p;
   const genres = p.data.genres.slice(0, 5);
   const most = genres[0]?.titles ?? 1;
-  const flow: Light = (x, y) => contours(y + x * 0.35 + hills(x, y, 520, 31) * 460, 520);
-  room(p, flow, [{ x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.3 }]);
   p.font(44, 600);
-  text(p, `What ${p.data.year} was made of`, MARGIN, 36, p.palette.tint);
-  const gap = 62;
-  const shares = genres.map((g) => 0.32 + 0.68 * (g.titles / most));
-  const space = 1130 - 100 - gap * genres.length;
-  const unit = Math.min(270, space / shares.reduce((a, b) => a + b, 0));
-  let y = 100;
-  const places = genres.map((g, i) => {
-    const height = sizeDisplay(p, g.name, { width: 780, height: unit * (shares[i] ?? 1) });
-    const place = { ...g, y, height };
-    y += height + gap;
-    return place;
-  });
-  for (const g of places)
-    display(p, g.name, MARGIN - 4, g.y, WHITE, { width: 780, height: g.height });
-  for (const g of places)
-    display(p, String(g.titles), RIGHT, g.y + g.height - 44, p.palette.soft, {
-      width: 130,
-      height: 44,
-      align: 'right',
+  text(p, `What ${p.data.year} was made of`, MARGIN, 36, CREAM);
+  const top = 76;
+  const gap = 14;
+  const shares = genres.map((g) => 0.5 + 0.5 * (g.titles / most));
+  const unit = (BOX - 90 - top - gap * (genres.length - 1)) / shares.reduce((a, b) => a + b, 0);
+  const colours = [CREAM, RED, YELLOW, GREEN, LILAC];
+  const dot = 116;
+  let y = top;
+  genres.forEach((g, i) => {
+    const height = Math.min(300, unit * (shares[i] ?? 1));
+    const colour = colours[i] ?? CREAM;
+    const width = INNER - dot - 24;
+    if (hasBlocks(g.name))
+      blocks(p, g.name, MARGIN, y, height, {
+        width,
+        fill: colour,
+        dot: colours[(i + 1) % colours.length] ?? RED,
+      });
+    else display(p, g.name, MARGIN, y, colour, { width, height });
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(RIGHT - dot / 2, y + height - dot / 2, dot / 2, 0, Math.PI * 2);
+    ctx.fill();
+    display(p, String(g.titles), RIGHT - dot / 2, y + height - dot / 2 - 19, '#000', {
+      width: 76,
+      height: 38,
+      align: 'center',
     });
+    y += height + gap;
+  });
   footer(p);
 }
 
-/** The rating furthest from everyone else's: two lights that do not agree. */
+/** The rating furthest from everyone else's. */
 async function drawTake(p: Page) {
   const { disagreement: t } = p.data;
   if (!t || t.rating === null || t.tmdbRating.average === null) return;
-  const { tint, soft } = p.palette;
-  room(
-    p,
-    (x, y) => {
-      const warp = hills(x, y, 340, 41) * 70;
-      const mine = Math.hypot(x - 1000, y + 60) + warp;
-      const theirs = Math.hypot(x - 80, y - 1290) + warp;
-      return Math.max(
-        contours(mine, 150) * (1.1 - mine / 900),
-        contours(theirs, 150) * (1.1 - theirs / 900),
-      );
-    },
-    [
-      { x: 0, y: -10, w: 900, h: 150, keep: 0.3 },
-      { x: 560, y: 280, w: WIDTH, h: 640, keep: 0.18 },
-      { x: 0, y: 970, w: WIDTH, h: 170, keep: 0.24 },
-    ],
-  );
-  display(p, 'Hot take', MARGIN, 0, WHITE, { width: INNER, height: 142 });
-  await cover(p, t, HERO.x, 240, HERO.w + 24);
-  const x = HERO.x + HERO.w + 84;
-  const space = { width: RIGHT - x, height: 200 };
-  const number = (label: string, value: string, y: number, colour: string) => {
-    p.font(38, 600);
-    text(p, label, x, y, soft);
-    display(p, value, x - 4, y + 34, colour, space);
-  };
-  number('Me', String(t.rating), 290, tint);
-  number('Everyone else', t.tmdbRating.average.toFixed(1), 640, WHITE);
-  const end = displayName(p, t.title, MARGIN, 964, WHITE, { width: INNER, height: 84 });
+  const { main, accent } = p.theme;
+  blocks(p, 'Hot take', MARGIN, 0, 160, { width: INNER });
+  const w = HERO.w + 24;
+  const y = 200;
+  await cover(p, t, MARGIN, y, w, 2);
+  const x = MARGIN + w + 40;
+  const room = RIGHT - x;
   p.font(36, 600);
-  text(p, 'I stand by it.', MARGIN, end + 72, tint);
+  text(p, 'Me', x, y + 28, SOFT);
+  blocks(p, String(t.rating), x, y + 50, 250, { width: room, fill: CREAM });
+  text(p, 'Everyone else', x, y + 356, SOFT);
+  blocks(p, t.tmdbRating.average.toFixed(1), x, y + 378, w * 1.5 - 378, {
+    width: room,
+    fill: accent,
+    dot: main,
+  });
+  const end = displayName(p, t.title, MARGIN, y + w * 1.5 + 48, CREAM, {
+    width: INNER,
+    height: 96,
+  });
+  p.font(36, 600);
+  text(p, 'I stand by it.', MARGIN, end + 66, SOFT);
   footer(p, [t]);
 }
 
 function drawHabits(p: Page) {
-  const { tint, soft } = p.palette;
-  room(p, (x, y) => contours(x + hills(x, y, 380, 51) * 520 + hills(x, y, 150, 52) * 40, 330), [
-    { x: 0, y: 0, w: WIDTH, h: BOX, keep: 0.32 },
-  ]);
   p.font(44, 600);
-  text(p, `How I spent ${p.data.year}`, MARGIN, 36, tint);
+  text(p, `How I spent ${p.data.year}`, MARGIN, 36, CREAM);
+  const colours = [LILAC, CREAM, RED, LIME];
   const stamps = stampsFor(p.data).slice(0, 4);
-  const step = 1050 / stamps.length;
+  const step = 1060 / stamps.length;
   stamps.forEach((stamp, i) => {
-    const y = 110 + i * step;
-    const end = display(p, stamp.name, MARGIN - 4, y, WHITE, {
+    const y = 88 + i * step;
+    const height = Math.min(150, step - 110);
+    blocks(p, stamp.name, MARGIN, y, height, {
       width: INNER,
-      height: Math.min(108, step * 0.38),
+      fill: colours[i] ?? CREAM,
+      dot: colours[(i + 2) % colours.length] ?? RED,
     });
     p.font(34, 500);
     wrap(p, stamp.line, INNER, 2).forEach((line, n) => {
-      text(p, line, MARGIN, end + 74 + n * 42, soft);
+      text(p, line, MARGIN, y + height + 52 + n * 42, CREAM);
     });
   });
   footer(p);
 }
 
-/** The year as a mountain range: the height is the number of titles of the month. */
+/** One bar per month, cut like the letters. */
 function drawMonths(p: Page) {
+  const { ctx } = p;
+  const { main, accent } = p.theme;
   const { months } = p.data;
   const max = Math.max(...months);
   const busiest = months.indexOf(max);
-  const ground = 1060;
-  const slot = WIDTH / 12;
-  const heights = months.map((n) => 16 + (n / max) * 620);
-  const ridge = (x: number) => {
-    const at = x / slot - 0.5;
-    const i = Math.floor(at);
-    const from = heights[Math.max(0, i)] ?? 0;
-    const to = heights[Math.min(11, i + 1)] ?? 0;
-    return from + (to - from) * smooth(0, 1, at - i);
-  };
-  room(
-    p,
-    (x, y) => {
-      const top = ridge(x);
-      const above = ground - y;
-      const rough = (hills(x, y, 90, 61) - 0.5) * 26;
-      if (above < 0) return 0.32 * Math.exp(above / 70);
-      if (above > top) return 0.62 * Math.exp((top - above) / 16);
-      const depth = top - above + rough;
-      return 0.2 + 0.8 * contours(depth, 96) * (1 - (0.55 * depth) / (top + 60));
-    },
-    [
-      { x: 0, y: p.top, w: 700, h: 230 - p.top, keep: 0.1 },
-      { x: 0, y: ground + 10, w: WIDTH, h: 60, keep: 0.2 },
-    ],
-  );
-  const end = display(p, MONTHS[busiest] ?? '', MARGIN - 4, 0, WHITE, { width: 640, height: 142 });
+  blocks(p, MONTHS[busiest] ?? '', MARGIN, 0, 190, { width: INNER });
   p.font(44, 600);
-  text(p, `did the most: ${plural(max, 'title')}.`, MARGIN, end + 100, p.palette.tint);
+  text(p, `did the most: ${plural(max, 'title')}.`, MARGIN, 270, CREAM);
+  const ground = 1080;
+  const gap = 10;
+  const w = (INNER - gap * 11) / 12;
   months.forEach((n, i) => {
-    const x = slot * (i + 0.5);
-    const colour = i === busiest ? WHITE : p.palette.soft;
+    const x = MARGIN + i * (w + gap);
+    const h = n > 0 ? Math.max(w / 2, (n / max) * 680) : 6;
+    const colour = i === busiest ? accent : main;
+    const r = Math.min(w, h);
+    ctx.fillStyle = n > 0 ? colour : '#3a372c';
+    ctx.beginPath();
+    ctx.roundRect(x, ground - h, w, h, n > 0 ? (i % 2 ? [0, r, 0, 0] : [r, 0, 0, 0]) : 0);
+    ctx.fill();
     if (n > 0)
-      // Above the slope as well as the peak, so the light does not cross the number.
-      display(
-        p,
-        String(n),
-        x,
-        ground - Math.max(...[-26, 0, 26].map((d) => ridge(x + d))) - 54,
-        colour,
-        {
-          width: slot - 18,
-          height: 28,
-          align: 'center',
-        },
-      );
+      display(p, String(n), x + w / 2, ground - h - 40, i === busiest ? CREAM : SOFT, {
+        width: w,
+        height: 26,
+        align: 'center',
+      });
     p.font(30, i === busiest ? 800 : 500);
-    text(p, MONTHS[i]?.[0] ?? '', x, ground + 52, colour, 'center');
+    text(p, MONTHS[i]?.[0] ?? '', x + w / 2, ground + 44, i === busiest ? CREAM : SOFT, 'center');
   });
   footer(p);
 }
@@ -709,13 +675,7 @@ function drawMonths(p: Page) {
 /** Everything the year adds up to, like the end of a bill. */
 function drawTotal(p: Page) {
   const { ctx, data } = p;
-  const { tint, soft } = p.palette;
   const { totals } = data;
-  const dawn: Light = (x, y) => {
-    const d = Math.hypot((x - CENTER) * 0.62, y - BOX - 420) + hills(x, y, 360, 71) * 60;
-    return contours(d - 330, 210) * smooth(1250, 420, d) * 1.1;
-  };
-  room(p, dawn, [{ x: 0, y: 0, w: WIDTH, h: 1090, keep: 0.24 }]);
   const time = totals.movieMinutes + totals.playMinutes;
   const rows = (
     [
@@ -730,48 +690,57 @@ function drawTotal(p: Page) {
     .map(([name, n]): [string, string] => [name, n.toLocaleString('en-GB')]);
   if (time > 0) rows.push(['Movie and Steam time', formatPlaytime(time)]);
   p.font(44, 600);
-  text(p, `The bill for ${data.year}`, MARGIN, 36, tint);
+  text(p, `The bill for ${data.year}`, MARGIN, 36, CREAM);
+  const colours = [RED, YELLOW, LILAC, LIME, ORANGE, CREAM];
   const step = 116;
-  let y = 96;
-  for (const [name, value] of rows) {
-    ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
+  let y = 84;
+  rows.forEach(([name, value], i) => {
+    ctx.fillStyle = '#3a372c';
     ctx.fillRect(MARGIN, y, INNER, 2);
     p.font(42, 500);
-    text(p, name, MARGIN, y + 74, WHITE);
-    display(p, value, RIGHT, y + 30, WHITE, { width: 420, height: 58, align: 'right' });
+    text(p, name, MARGIN, y + 74, CREAM);
+    display(p, value, RIGHT, y + 30, colours[i] ?? CREAM, {
+      width: 420,
+      height: 58,
+      align: 'right',
+    });
     y += step;
-  }
-  ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
-  ctx.fillRect(MARGIN, y, INNER, 2);
+  });
   const titles = plural(totals.movies + totals.series + totals.games, 'title');
-  const end = display(p, titles, MARGIN - 4, y + 56, tint, { width: INNER, height: 142 });
+  blocks(p, titles, MARGIN, y + 16, 210, { width: INNER });
   p.font(38, 500);
-  text(p, 'No refunds on time spent.', MARGIN, end + 76, soft);
+  text(p, 'No refunds on time spent.', MARGIN, y + 290, SOFT);
   footer(p);
 }
 
-/** The title whose poster lights a slide, and the hue for one without a usable poster. */
-function sourceOf(id: SlideId, data: WrappedResponse): [WrappedTitle | null | undefined, number] {
-  const { favourites, habits, likedSeries, topGames, first } = data;
+function themeOf(id: SlideId, data: WrappedResponse): Theme {
+  const { totals, months, favourites, disagreement } = data;
+  const year = String(data.year);
   switch (id) {
     case 'movies':
+      return { main: RED, accent: YELLOW, word: String(totals.movies) };
     case 'shows':
+      return { main: LILAC, accent: RED, word: String(totals.series) };
     case 'games':
-      return [titlesOf(data, id)[0], { movies: 30, shows: 265, games: 140 }[id]];
-    case 'take':
-      return [data.disagreement, 200];
-    case 'habits':
-      return [habits?.binge?.title ?? favourites[4], 330];
-    case 'genres':
-      return [favourites[3] ?? likedSeries[1], 300];
-    case 'months':
-      return [favourites[2] ?? likedSeries[2], 230];
-    case 'total':
-      return [first ?? topGames[0], 60];
+      return { main: LIME, accent: ORANGE, word: String(totals.games) };
     case 'favourite':
-      return [favourites[0], 285];
+      return { main: YELLOW, accent: RED, word: String(favourites[0]?.rating ?? year) };
+    case 'take':
+      return { main: ORANGE, accent: BLUE, word: String(disagreement?.rating ?? year) };
+    case 'months':
+      return {
+        main: GREEN,
+        accent: RED,
+        word: MONTHS[months.indexOf(Math.max(...months))]?.slice(0, 3) ?? year,
+      };
+    case 'total':
+      return {
+        main: CREAM,
+        accent: RED,
+        word: String(totals.movies + totals.series + totals.games),
+      };
     default:
-      return [favourites[1] ?? first, 200];
+      return { main: id === 'summary' ? CREAM : YELLOW, accent: RED, word: year };
   }
 }
 
@@ -782,8 +751,7 @@ export async function drawSlide(
   today: string,
   load: PosterLoader,
 ): Promise<Blob> {
-  const [source, hue] = sourceOf(id, data);
-  const [poster] = await Promise.all([load(source?.posterUrl ?? null), loadDisplayFont()]);
+  await loadDisplayFont();
   const layout = SHARE_LAYOUTS[format];
   const surface = createSurface(layout);
   const top = BOX_TOP[format];
@@ -795,8 +763,9 @@ export async function drawSlide(
     today,
     height: layout.height,
     top: -top,
-    palette: paletteOf(poster, hue),
+    theme: themeOf(id, data),
   };
+  backdrop(page);
   switch (id) {
     case 'summary':
       await drawSummary(page);
