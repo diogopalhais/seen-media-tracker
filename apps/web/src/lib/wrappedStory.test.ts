@@ -1,7 +1,7 @@
 import type { WrappedResponse, WrappedTitle } from '@seen/shared';
 import { describe, expect, it } from 'vitest';
 import { slidesFor, summaryCovers } from './wrappedSlides.js';
-import { stampsFor } from './wrappedStory.js';
+import { insteadOf, stampsFor } from './wrappedStory.js';
 
 const title: WrappedTitle = {
   id: 'i1',
@@ -61,6 +61,15 @@ describe('stamps', () => {
       'weekday',
       'oldest',
     ]);
+  });
+});
+
+describe('other ways to spend the time', () => {
+  it('name the first one that fits at least twice', () => {
+    expect(insteadOf(681 * 60, 'moon', 'nights')).toBe('3 trips to the Moon and back');
+    expect(insteadOf(33 * 60, 'moon', 'nights')).toBe('4 full nights of sleep');
+    expect(insteadOf(730 * 60, 'eggs')).toBe('4,380 boiled eggs, one at a time');
+    expect(insteadOf(60, 'marathons')).toBeNull();
   });
 });
 

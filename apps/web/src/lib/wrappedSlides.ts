@@ -17,7 +17,7 @@ import {
   yearCovers,
   yearSummary,
 } from './wrappedImage.js';
-import { stampsFor } from './wrappedStory.js';
+import { insteadOf, stampsFor } from './wrappedStory.js';
 
 /**
  * The set of pictures to share: flat colours on black, with the numbers and words of the year in
@@ -448,6 +448,8 @@ const score = (t: WrappedTitle) => (t.rating === null ? '' : `${t.rating}/10`);
 const eagerness = (t: WrappedTitle & { onTime?: number }) =>
   t.onTime && t.onTime * 2 >= t.episodes ? `${t.onTime} of ${t.episodes} as they aired` : '';
 
+const or = (instead: string | null) => (instead ? ` Or ${instead}.` : '');
+
 interface KindStyle {
   headline: (data: WrappedResponse) => string;
   line: (data: WrappedResponse) => string;
@@ -459,7 +461,7 @@ const KINDS: Record<Kind, KindStyle> = {
     headline: ({ totals }) => plural(totals.movies, 'movie'),
     line: ({ totals }) =>
       totals.movieMinutes > 0
-        ? `${formatPlaytime(totals.movieMinutes)} in the dark.`
+        ? `${formatPlaytime(totals.movieMinutes)} in the dark.${or(insteadOf(totals.movieMinutes, 'marathons'))}`
         : 'All in the dark.',
     value: score,
   },
@@ -475,7 +477,7 @@ const KINDS: Record<Kind, KindStyle> = {
     headline: ({ totals }) => plural(totals.games, 'game'),
     line: ({ totals }) =>
       totals.playMinutes > 0
-        ? `${formatPlaytime(totals.playMinutes)} on Steam. Then one last round.`
+        ? `${formatPlaytime(totals.playMinutes)} on Steam.${or(insteadOf(totals.playMinutes, 'moon', 'nights')) || ' Then one last round.'}`
         : 'Then one last round.',
     value: (t) => (t.minutes > 0 ? formatPlaytime(t.minutes) : score(t)),
   },
@@ -494,8 +496,11 @@ async function drawKind(p: Page, kind: Kind) {
     width: INNER,
     fill: (i) => (i < digits ? CREAM : main),
   });
-  p.font(42, 600);
-  text(p, style.line(p.data), MARGIN, 236, CREAM);
+  const line = style.line(p.data);
+  let size = 42;
+  do p.font(size, 600);
+  while (p.ctx.measureText(line).width > INNER && --size > 28);
+  text(p, line, MARGIN, 236, CREAM);
   await cover(p, first, HERO.x, HERO.y, HERO.w);
   const end = displayName(p, first.title, MARGIN, HERO.y + HERO.h + 40, CREAM, {
     width: HERO.w,
@@ -716,7 +721,8 @@ function drawTotal(p: Page) {
   const titles = plural(totals.movies + totals.series + totals.games, 'title');
   blocks(p, titles, MARGIN, y + 16, 210, { width: INNER });
   p.font(38, 500);
-  text(p, 'No refunds on time spent.', MARGIN, y + 290, SOFT);
+  const eggs = insteadOf(time, 'eggs');
+  text(p, eggs ? `Or ${eggs}. No refunds.` : 'No refunds.', MARGIN, y + 290, SOFT);
   footer(p);
 }
 

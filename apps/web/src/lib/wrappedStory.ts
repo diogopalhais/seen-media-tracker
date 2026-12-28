@@ -104,3 +104,21 @@ export function stampsFor(data: WrappedResponse): Stamp[] {
     });
   return stamps;
 }
+
+/** Other ways to spend the time, in minutes. Apollo 11 took 8 days, 3 hours and 18 minutes. */
+const INSTEAD = {
+  moon: [11_718, 'trips to the Moon and back'],
+  nights: [480, 'full nights of sleep'],
+  marathons: [270, 'marathons'],
+  eggs: [10, 'boiled eggs, one at a time'],
+} as const;
+
+/** "3 trips to the Moon and back": the first of the ways that fits at least twice in the time. */
+export function insteadOf(minutes: number, ...ways: (keyof typeof INSTEAD)[]): string | null {
+  for (const way of ways) {
+    const [each, name] = INSTEAD[way];
+    const times = Math.floor(minutes / each);
+    if (times >= 2) return `${times.toLocaleString('en-GB')} ${name}`;
+  }
+  return null;
+}
