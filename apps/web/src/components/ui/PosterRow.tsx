@@ -1,5 +1,5 @@
 import { BlossomCarousel } from '@blossom-carousel/react';
-import { CheckCircle } from '@phosphor-icons/react';
+import { BookmarkSimple, CheckCircle } from '@phosphor-icons/react';
 import type { SearchResult } from '@seen/shared';
 import { Link } from 'react-router';
 import { posterKey } from '../../lib/preview.js';
@@ -75,6 +75,15 @@ export function PosterRow({
                         aria-label="Seen"
                       >
                         <CheckCircle weight="fill" className="size-4" aria-hidden="true" />
+                      </span>
+                    )}
+                    {r.inWatchlist && (
+                      <span
+                        className="on-artwork absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md"
+                        role="img"
+                        aria-label="On your watchlist"
+                      >
+                        <BookmarkSimple weight="fill" className="size-3.5" aria-hidden="true" />
                       </span>
                     )}
                     {mixed && <MediaTypeGlyph mediaType={r.mediaType} />}

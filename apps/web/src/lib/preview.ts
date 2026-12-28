@@ -36,7 +36,12 @@ export function findPreview(qc: QueryClient, ref: PreviewRef): TitlePreview | un
     const title = qc.getQueryData<TitleDetails>(queryKeys.title(ref.mediaType, ref.tmdbId));
     if (title) return title;
   }
-  for (const queryKey of [queryKeys.libraryAll, queryKeys.searchAll, queryKeys.discover])
+  for (const queryKey of [
+    queryKeys.libraryAll,
+    queryKeys.searchAll,
+    queryKeys.discover,
+    queryKeys.watchlist,
+  ])
     for (const [, data] of qc.getQueriesData({ queryKey })) {
       const found = titlesIn(data).find(matches);
       if (found) return found;
@@ -82,7 +87,7 @@ export function prefetchPage(qc: QueryClient, path: string): void {
     });
     const tmdbId = findPreview(qc, { id: a })?.tmdbId;
     if (b === 'season' && c && tmdbId) season(tmdbId, Number(c));
-  } else if ((root === 'discover' || root === 'search') && a && b) {
+  } else if ((root === 'discover' || root === 'search' || root === 'watchlist') && a && b) {
     const type = a as MediaType;
     void qc.prefetchQuery({
       queryKey: queryKeys.title(type, Number(b)),

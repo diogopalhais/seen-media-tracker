@@ -1,4 +1,4 @@
-import { CheckCircle, MagnifyingGlass, SmileyMeh } from '@phosphor-icons/react';
+import { BookmarkSimple, CheckCircle, MagnifyingGlass, SmileyMeh } from '@phosphor-icons/react';
 import type { MediaTypeFilter, SearchResult } from '@seen/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -107,7 +107,7 @@ export function SearchScreen() {
         <EmptyState
           icon={<MagnifyingGlass />}
           title={`Find something you’ve ${done}`}
-          message={`Search ${what} by title, then ${grouped ? 'log or rate them' : `mark them ${done} or log a rating`}.`}
+          message={`Search ${what} by title, then ${grouped ? 'log, rate or save them for later' : `mark them ${done}, log a rating or save them for later`}.`}
         />
       ) : query.isPending ? (
         <ListSkeleton rows={6} />
@@ -213,6 +213,12 @@ function ResultList({ results, label }: { results: SearchResult[]; label: string
               <span className="mt-0.5 flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--success)_12%,transparent)] px-2 py-1 text-footnote font-semibold text-success">
                 <CheckCircle weight="fill" className="size-4" aria-hidden="true" />
                 Seen
+              </span>
+            )}
+            {r.inWatchlist && (
+              <span className="mt-0.5 flex items-center gap-1 rounded-full bg-fill px-2 py-1 text-footnote font-semibold text-label-secondary">
+                <BookmarkSimple weight="fill" className="size-4" aria-hidden="true" />
+                Saved
               </span>
             )}
           </Link>

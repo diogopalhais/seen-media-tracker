@@ -21,7 +21,7 @@ import { Skeleton } from '../components/ui/Skeleton.js';
 import { ApiError } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { formatDate, formatRuntime, plural, seasonAiring } from '../lib/format.js';
-import { useBack } from '../lib/nav.js';
+import { titleTab, useBack } from '../lib/nav.js';
 import { posterKey, usePreview } from '../lib/preview.js';
 import { useLibraryItemQuery, useSeasonQuery, useTitleQuery } from '../lib/queries.js';
 import { useSeriesStanding } from '../lib/seriesProgress.js';
@@ -49,7 +49,7 @@ export function SeasonScreen() {
   const tmdbId = paramTmdbId ?? item.data?.item.tmdbId ?? preview?.tmdbId;
   const validSeason = Number.isInteger(seasonNumber) && seasonNumber >= 0;
   const validId = tmdbId !== undefined && Number.isInteger(tmdbId) && tmdbId > 0;
-  const tabRoot = useLocation().pathname.startsWith('/discover') ? '/discover' : '/search';
+  const tabRoot = titleTab(useLocation().pathname).root;
   const parentPath = params.itemId ? `/library/${params.itemId}` : `${tabRoot}/tv/${params.tmdbId}`;
   const back = useBack(parentPath);
   const navigate = useNavigate();

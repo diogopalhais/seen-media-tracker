@@ -6,6 +6,7 @@ import type {
   MediaType,
   MediaTypeFilter,
   SetEpisodesWatchedRequest,
+  TitleDetails,
   UpdateWatchRequest,
 } from '@seen/shared';
 import { todayLocalDateString } from '@seen/shared';
@@ -32,6 +33,7 @@ export const queryKeys = {
   searchAll: ['search'] as const,
   title: (type: MediaType, id: number) => ['title', type, id] as const,
   discover: ['discover'] as const,
+  watchlist: ['watchlist'] as const,
   season: (id: number, n: number) => ['season', id, n] as const,
   pushConfig: ['push-config'] as const,
   steamStatus: ['steam-status'] as const,
@@ -65,6 +67,7 @@ export function useSteamSyncMutation() {
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.libraryAll }),
+        qc.invalidateQueries({ queryKey: queryKeys.watchlist }),
         qc.invalidateQueries({ queryKey: queryKeys.steamStatus }),
         qc.invalidateQueries({ queryKey: ['library-item'] }),
       ]);
@@ -174,6 +177,51 @@ export function useDiscoverQuery(enabled = true) {
   });
 }
 
+export function useWatchlistQuery() {
+  return useQuery({
+    queryKey: queryKeys.watchlist,
+    queryFn: api.watchlist,
+    staleTime: 30_000,
+  });
+}
+
+/** Saves a title for later (true) or takes it off the watchlist (false). Shown at once, undone on failure. */
+export function useSetWatchlistMutation({
+  mediaType,
+  tmdbId,
+}: {
+  mediaType: MediaType;
+  tmdbId: number;
+}) {
+  const qc = useQueryClient();
+  const key = queryKeys.title(mediaType, tmdbId);
+  const show = (inWatchlist: boolean) =>
+    qc.setQueryData<TitleDetails>(key, (t) => t && { ...t, inWatchlist });
+  return useMutation({
+    // Quick taps are sent one after another, so the last one decides.
+    scope: { id: `watchlist-${mediaType}-${tmdbId}` },
+    mutationFn: async (saved: boolean) => {
+      if (saved) await api.addToWatchlist(mediaType, tmdbId);
+      else await api.removeFromWatchlist(mediaType, tmdbId);
+    },
+    onMutate: async (saved) => {
+      await qc.cancelQueries({ queryKey: key });
+      show(saved);
+    },
+    onError: (_err, saved) => {
+      show(!saved);
+      // Other taps may have been queued on top of this one: let the server settle what is true.
+      void qc.invalidateQueries({ queryKey: key });
+    },
+    onSuccess: () =>
+      Promise.all(
+        [queryKeys.watchlist, queryKeys.searchAll, queryKeys.discover].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
 export function useSeasonQuery(tmdbId: number | undefined, seasonNumber: number | undefined) {
   return useQuery({
     queryKey: queryKeys.season(tmdbId ?? 0, seasonNumber ?? -1),
@@ -191,6 +239,7 @@ function useInvalidateLibrary() {
       qc.invalidateQueries({ queryKey: queryKeys.libraryAll }),
       qc.invalidateQueries({ queryKey: queryKeys.searchAll }),
       qc.invalidateQueries({ queryKey: queryKeys.discover }),
+      qc.invalidateQueries({ queryKey: queryKeys.watchlist }),
       item ? qc.invalidateQueries({ queryKey: queryKeys.libraryItem(item.id) }) : Promise.resolve(),
       item
         ? qc.invalidateQueries({ queryKey: queryKeys.title(item.mediaType, item.tmdbId) })
