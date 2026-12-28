@@ -16,7 +16,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   filled:
-    'bg-tint-fill text-tint-contrast font-semibold hover:bg-[color-mix(in_srgb,var(--tint-fill)_92%,var(--label))] shadow-[0_6px_16px_color-mix(in_srgb,var(--tint)_30%,transparent)]',
+    'bg-tint-fill text-tint-contrast font-semibold hover:bg-[color-mix(in_srgb,var(--tint-fill)_90%,black)] shadow-[0_6px_16px_color-mix(in_srgb,var(--tint-fill)_30%,transparent)]',
   tinted:
     'bg-[color-mix(in_srgb,var(--tint)_12%,transparent)] text-tint font-semibold hover:bg-[color-mix(in_srgb,var(--tint)_16%,transparent)]',
   glass: 'glass text-label font-semibold shadow-none hover:bg-glass-strong',

@@ -135,7 +135,7 @@ export function LibraryScreen() {
           {filters.sort !== DEFAULT_FILTERS.sort && (
             <span
               aria-hidden="true"
-              className="absolute right-1 top-1 size-2 rounded-full bg-tint ring-2 ring-bg-grouped"
+              className="absolute right-1 top-1 size-2 rounded-full bg-tint-fill ring-2 ring-bg-grouped"
             />
           )}
         </IconCircleButton>

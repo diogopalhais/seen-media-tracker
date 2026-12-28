@@ -522,7 +522,7 @@ function EpisodeRow({
           }}
           className={cn(
             'hit-target pressable flex shrink-0 items-center justify-center',
-            watched ? 'text-tint' : aired ? 'text-label-tertiary' : 'text-label-quaternary',
+            watched ? 'text-tint-fill' : aired ? 'text-label-tertiary' : 'text-label-quaternary',
           )}
         >
           {watched ? (
