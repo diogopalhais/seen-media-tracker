@@ -1,6 +1,6 @@
 import type { WrappedResponse, WrappedTitle } from '@seen/shared';
 import { describe, expect, it } from 'vitest';
-import { slidesFor } from './wrappedSlides.js';
+import { slidesFor, summaryCovers } from './wrappedSlides.js';
 import { stampsFor } from './wrappedStory.js';
 
 const title: WrappedTitle = {
@@ -81,6 +81,18 @@ describe('slides', () => {
       'games',
       'total',
     ]);
+  });
+
+  it('start with one cover of each kind, then the favourites', () => {
+    const of = (id: string, mediaType: WrappedTitle['mediaType']) => ({ ...title, id, mediaType });
+    const covers = (data: Partial<WrappedResponse>) =>
+      summaryCovers({ ...year, likedSeries: [], ...data }).map((t) => t.id);
+    const favourites = [of('g2', 'game'), of('m1', 'movie'), of('g3', 'game')];
+    const topMovies = [of('m1', 'movie'), of('m2', 'movie')];
+    const topGames = [of('g1', 'game')];
+    const likedSeries = [{ ...of('s1', 'tv'), onTime: 0 }];
+    expect(covers({ favourites, topMovies, topGames, likedSeries })).toEqual(['m1', 's1', 'g1']);
+    expect(covers({ favourites, topMovies, topGames })).toEqual(['m1', 'g1', 'g2']);
   });
 
   it('use the favourites of a kind that has no list', () => {

@@ -98,6 +98,13 @@ function titlesOf(data: WrappedResponse, kind: Kind): WrappedTitle[] {
   return list.length > 0 ? list : data.favourites.filter((t) => t.mediaType === type).slice(0, 5);
 }
 
+/** The top movie, show and game. A year without one of them shows another favourite in its place. */
+export function summaryCovers(data: WrappedResponse): WrappedTitle[] {
+  const kinds = (['movies', 'shows', 'games'] as const).map((kind) => titlesOf(data, kind));
+  const candidates = [...kinds.flatMap((list) => list.slice(0, 1)), ...yearCovers(data)];
+  return [...new Map(candidates.map((t) => [t.id, t])).values()].slice(0, 3);
+}
+
 /** The slides this year has the data for, in the order to post them. */
 export function slidesFor(data: WrappedResponse): Slide[] {
   const slides: (Slide | false)[] = [
@@ -368,7 +375,7 @@ function highlights(data: WrappedResponse): { label: string; value: string }[] {
 
 async function drawSummary(p: Page) {
   const { data } = p;
-  const covers = yearCovers(data);
+  const covers = summaryCovers(data);
   blocks(p, String(data.year), MARGIN, 0, 224, { width: INNER });
   const summary = yearSummary(data, p.today, 'shows');
   let size = 42;
